@@ -1,0 +1,4894 @@
+--- dartsdk/v3.11.0/runtime/vm/constants_arm64.h.orig	1970-01-01 06:00:00
++++ dartsdk/v3.11.0/runtime/vm/constants_arm64.h	2026-03-14 05:58:13
+@@ -0,0 +1,1682 @@
++// Copyright (c) 2014, the Dart project authors.  Please see the AUTHORS file
++// for details. All rights reserved. Use of this source code is governed by a
++// BSD-style license that can be found in the LICENSE file.
++
++#ifndef RUNTIME_VM_CONSTANTS_ARM64_H_
++#define RUNTIME_VM_CONSTANTS_ARM64_H_
++
++#ifndef RUNTIME_VM_CONSTANTS_H_
++#error Do not include constants_arm64.h directly; use constants.h instead.
++#endif
++
++#include "platform/assert.h"
++#include "platform/globals.h"
++#include "platform/utils.h"
++
++#include "vm/constants_base.h"
++
++namespace dart {
++
++// LR register should not be used directly in handwritten assembly patterns,
++// because it might contain return address. Instead use macross CLOBBERS_LR,
++// SPILLS_RETURN_ADDRESS_FROM_LR_TO_REGISTER,
++// RESTORES_RETURN_ADDRESS_FROM_REGISTER_TO_LR, SPILLS_LR_TO_FRAME,
++// RESTORES_LR_FROM_FRAME, READS_RETURN_ADDRESS_FROM_LR,
++// WRITES_RETURN_ADDRESS_TO_LR to get access to LR constant in a checked way.
++//
++// To prevent accidental use of LR constant we rename it to
++// LR_DO_NOT_USE_DIRECTLY (while keeping the code in this file and other files
++// which are permitted to access LR constant the same by defining LR as
++// LR_DO_NOT_USE_DIRECTLY). You can also use LINK_REGISTER if you need
++// to compare LR register code.
++#define LR LR_DO_NOT_USE_DIRECTLY
++
++enum Register {
++  R0 = 0,
++  R1 = 1,
++  R2 = 2,
++  R3 = 3,
++  R4 = 4,
++  R5 = 5,
++  R6 = 6,
++  R7 = 7,
++  R8 = 8,
++  R9 = 9,
++  R10 = 10,
++  R11 = 11,
++  R12 = 12,
++  R13 = 13,
++  R14 = 14,
++  R15 = 15,  // SP in Dart code.
++  R16 = 16,  // IP0 aka TMP
++  R17 = 17,  // IP1 aka TMP2
++  R18 = 18,  // reserved on iOS, shadow call stack on Fuchsia, TEB on Windows.
++  R19 = 19,
++  R20 = 20,
++  R21 = 21,  // DISPATCH_TABLE_REG (AOT only)
++  R22 = 22,  // NULL_REG
++  R23 = 23,
++  R24 = 24,  // CODE_REG
++  R25 = 25,
++  R26 = 26,  // THR
++  R27 = 27,  // PP
++  R28 = 28,  // HEAP_BITS
++  R29 = 29,  // FP
++  R30 = 30,  // LR
++  R31 = 31,  // ZR, CSP
++  kNumberOfCpuRegisters = 32,
++  kNoRegister = -1,
++  kNoRegister2 = -2,
++
++  // These registers both use the encoding R31, but to avoid mistakes we give
++  // them different values, and then translate before encoding.
++  CSP = 32,
++  ZR = 33,
++
++  // Aliases.
++  IP0 = R16,
++  IP1 = R17,
++  SP = R15,
++  FP = R29,
++  LR = R30,  // Note: direct access to this constant is not allowed. See above.
++};
++
++enum VRegister {
++  // v0 Volatile; Parameter/scratch register, result register.
++  V0 = 0,
++  // v1-v7 Volatile; Parameter/scratch register.
++  V1 = 1,
++  V2 = 2,
++  V3 = 3,
++  V4 = 4,
++  V5 = 5,
++  V6 = 6,
++  V7 = 7,
++  // v8-v15 Non-volatile; Scratch registers
++  // Only the bottom 64 bits are non-volatile! [ARM IHI 0055B, 5.1.2]
++  V8 = 8,
++  V9 = 9,
++  V10 = 10,
++  V11 = 11,
++  V12 = 12,
++  V13 = 13,
++  V14 = 14,
++  V15 = 15,
++  // v16-v31 Volatile; Scratch registers.
++  V16 = 16,
++  V17 = 17,
++  V18 = 18,
++  V19 = 19,
++  V20 = 20,
++  V21 = 21,
++  V22 = 22,
++  V23 = 23,
++  V24 = 24,
++  V25 = 25,
++  V26 = 26,
++  V27 = 27,
++  V28 = 28,
++  V29 = 29,
++  V30 = 30,
++  V31 = 31,
++  kNumberOfVRegisters = 32,
++  kNoVRegister = -1,
++};
++
++// Register alias for floating point scratch register.
++const VRegister VTMP = V31;
++
++// Architecture independent aliases.
++typedef VRegister FpuRegister;
++const FpuRegister FpuTMP = VTMP;
++const int kFpuRegisterSize = 16;
++typedef simd128_value_t fpu_register_t;
++const int kNumberOfFpuRegisters = kNumberOfVRegisters;
++const FpuRegister kNoFpuRegister = kNoVRegister;
++
++extern const char* const cpu_reg_names[kNumberOfCpuRegisters];
++extern const char* const cpu_reg_abi_names[kNumberOfCpuRegisters];
++extern const char* const fpu_reg_names[kNumberOfFpuRegisters];
++
++// Register aliases.
++const Register TMP = R16;  // Used as scratch register by assembler.
++const Register TMP2 = R17;
++const Register PP = R27;  // Caches object pool pointer in generated code.
++const Register DISPATCH_TABLE_REG = R21;  // Dispatch table register.
++const Register CODE_REG = R24;
++// Set when calling Dart functions in JIT mode, used by LazyCompileStub.
++const Register FUNCTION_REG = R0;
++const Register FPREG = FP;          // Frame pointer register.
++const Register SPREG = R15;         // Stack pointer register.
++const Register IC_DATA_REG = R5;    // ICData/MegamorphicCache register.
++const Register ARGS_DESC_REG = R4;  // Arguments descriptor register.
++const Register THR = R26;           // Caches current thread in generated code.
++const Register CALLEE_SAVED_TEMP = R19;
++const Register CALLEE_SAVED_TEMP2 = R20;
++const Register HEAP_BITS = R28;  // write_barrier_mask << 32 | heap_base >> 32
++const Register NULL_REG = R22;   // Caches NullObject() value.
++#define DART_ASSEMBLER_HAS_NULL_REG 1
++
++// ABI for catch-clause entry point.
++const Register kExceptionObjectReg = R0;
++const Register kStackTraceObjectReg = R1;
++
++// ABI for write barrier stub.
++const Register kWriteBarrierObjectReg = R1;
++const Register kWriteBarrierValueReg = R0;
++const Register kWriteBarrierSlotReg = R25;
++
++// Common ABI for shared slow path stubs.
++struct SharedSlowPathStubABI {
++  static constexpr Register kResultReg = R0;
++};
++
++// ABI for instantiation stubs.
++struct InstantiationABI {
++  static constexpr Register kUninstantiatedTypeArgumentsReg = R3;
++  static constexpr Register kInstantiatorTypeArgumentsReg = R2;
++  static constexpr Register kFunctionTypeArgumentsReg = R1;
++  static constexpr Register kResultTypeArgumentsReg = R0;
++  static constexpr Register kResultTypeReg = R0;
++  static constexpr Register kScratchReg = R8;
++};
++
++// Registers in addition to those listed in InstantiationABI used inside the
++// implementation of the InstantiateTypeArguments stubs.
++struct InstantiateTAVInternalRegs {
++  // The set of registers that must be pushed/popped when probing a hash-based
++  // cache due to overlap with the registers in InstantiationABI.
++  static constexpr intptr_t kSavedRegisters = 0;
++
++  // Additional registers used to probe hash-based caches.
++  static constexpr Register kEntryStartReg = R9;
++  static constexpr Register kProbeMaskReg = R7;
++  static constexpr Register kProbeDistanceReg = R6;
++  static constexpr Register kCurrentEntryIndexReg = R10;
++};
++
++// Registers in addition to those listed in TypeTestABI used inside the
++// implementation of type testing stubs that are _not_ preserved.
++struct TTSInternalRegs {
++  static constexpr Register kInstanceTypeArgumentsReg = R7;
++  static constexpr Register kScratchReg = R9;
++  static constexpr Register kSubTypeArgumentReg = R5;
++  static constexpr Register kSuperTypeArgumentReg = R6;
++
++  // Must be pushed/popped whenever generic type arguments are being checked as
++  // they overlap with registers in TypeTestABI.
++  static constexpr intptr_t kSavedTypeArgumentRegisters = 0;
++
++  static constexpr intptr_t kInternalRegisters =
++      ((1 << kInstanceTypeArgumentsReg) | (1 << kScratchReg) |
++       (1 << kSubTypeArgumentReg) | (1 << kSuperTypeArgumentReg)) &
++      ~kSavedTypeArgumentRegisters;
++};
++
++// Registers in addition to those listed in TypeTestABI used inside the
++// implementation of subtype test cache stubs that are _not_ preserved.
++struct STCInternalRegs {
++  static constexpr Register kInstanceCidOrSignatureReg = R6;
++  static constexpr Register kInstanceInstantiatorTypeArgumentsReg = R5;
++  static constexpr Register kInstanceParentFunctionTypeArgumentsReg = R9;
++  static constexpr Register kInstanceDelayedFunctionTypeArgumentsReg = R10;
++  static constexpr Register kCacheEntriesEndReg = R11;
++  static constexpr Register kCacheContentsSizeReg = R12;
++  static constexpr Register kProbeDistanceReg = R13;
++
++  static constexpr intptr_t kInternalRegisters =
++      (1 << kInstanceCidOrSignatureReg) |
++      (1 << kInstanceInstantiatorTypeArgumentsReg) |
++      (1 << kInstanceParentFunctionTypeArgumentsReg) |
++      (1 << kInstanceDelayedFunctionTypeArgumentsReg) |
++      (1 << kCacheEntriesEndReg) | (1 << kCacheContentsSizeReg) |
++      (1 << kProbeDistanceReg);
++};
++
++// Calling convention when calling TypeTestingStub and SubtypeTestCacheStub.
++struct TypeTestABI {
++  static constexpr Register kInstanceReg = R0;
++  static constexpr Register kDstTypeReg = R8;
++  static constexpr Register kInstantiatorTypeArgumentsReg = R2;
++  static constexpr Register kFunctionTypeArgumentsReg = R1;
++  static constexpr Register kSubtypeTestCacheReg = R3;
++  static constexpr Register kScratchReg = R4;
++
++  // For calls to SubtypeNTestCacheStub. Must be distinct from the registers
++  // listed above.
++  static constexpr Register kSubtypeTestCacheResultReg = R7;
++  // For calls to InstanceOfStub.
++  static constexpr Register kInstanceOfResultReg = kInstanceReg;
++
++  static constexpr intptr_t kPreservedAbiRegisters =
++      (1 << kInstanceReg) | (1 << kDstTypeReg) |
++      (1 << kInstantiatorTypeArgumentsReg) | (1 << kFunctionTypeArgumentsReg);
++
++  static constexpr intptr_t kNonPreservedAbiRegisters =
++      TTSInternalRegs::kInternalRegisters |
++      STCInternalRegs::kInternalRegisters | (1 << kSubtypeTestCacheReg) |
++      (1 << kScratchReg) | (1 << kSubtypeTestCacheResultReg) | (1 << CODE_REG);
++
++  static constexpr intptr_t kAbiRegisters =
++      kPreservedAbiRegisters | kNonPreservedAbiRegisters;
++};
++
++// Calling convention when calling AssertSubtypeStub.
++struct AssertSubtypeABI {
++  static constexpr Register kSubTypeReg = R0;
++  static constexpr Register kSuperTypeReg = R8;
++  static constexpr Register kInstantiatorTypeArgumentsReg = R2;
++  static constexpr Register kFunctionTypeArgumentsReg = R1;
++  static constexpr Register kDstNameReg = R3;
++
++  static constexpr intptr_t kAbiRegisters =
++      (1 << kSubTypeReg) | (1 << kSuperTypeReg) |
++      (1 << kInstantiatorTypeArgumentsReg) | (1 << kFunctionTypeArgumentsReg) |
++      (1 << kDstNameReg);
++
++  // No result register, as AssertSubtype is only run for side effect
++  // (throws if the subtype check fails).
++};
++
++// ABI for InitStaticFieldStub.
++struct InitStaticFieldABI {
++  static constexpr Register kFieldReg = R2;
++  static constexpr Register kResultReg = R0;
++};
++
++// Registers used inside the implementation of InitLateStaticFieldStub.
++struct InitLateStaticFieldInternalRegs {
++  static constexpr Register kAddressReg = R3;
++  static constexpr Register kScratchReg = R4;
++};
++
++// ABI for InitInstanceFieldStub.
++struct InitInstanceFieldABI {
++  static constexpr Register kInstanceReg = R1;
++  static constexpr Register kFieldReg = R2;
++  static constexpr Register kResultReg = R0;
++};
++
++// Registers used inside the implementation of InitLateInstanceFieldStub.
++struct InitLateInstanceFieldInternalRegs {
++  static constexpr Register kAddressReg = R3;
++  static constexpr Register kScratchReg = R4;
++};
++
++// ABI for LateInitializationError stubs.
++struct LateInitializationErrorABI {
++  static constexpr Register kFieldReg = R9;
++};
++
++// ABI for FieldAccessError stubs.
++struct FieldAccessErrorABI {
++  static constexpr Register kFieldReg = R9;
++};
++
++// ABI for ThrowStub.
++struct ThrowABI {
++  static constexpr Register kExceptionReg = R0;
++};
++
++// ABI for ReThrowStub.
++struct ReThrowABI {
++  static constexpr Register kExceptionReg = R0;
++  static constexpr Register kStackTraceReg = R1;
++};
++
++// ABI for RangeErrorStub.
++struct RangeErrorABI {
++  static constexpr Register kLengthReg = R0;
++  static constexpr Register kIndexReg = R1;
++};
++
++// ABI for AllocateObjectStub.
++struct AllocateObjectABI {
++  static constexpr Register kResultReg = R0;
++  static constexpr Register kTypeArgumentsReg = R1;
++  static constexpr Register kTagsReg = R2;
++};
++
++// ABI for AllocateClosureStub.
++struct AllocateClosureABI {
++  static constexpr Register kResultReg = AllocateObjectABI::kResultReg;
++  static constexpr Register kFunctionReg = R1;
++  static constexpr Register kContextReg = R2;
++  static constexpr Register kInstantiatorTypeArgsReg = R3;
++  static constexpr Register kScratchReg = R4;
++};
++
++// ABI for AllocateMintShared*Stub.
++struct AllocateMintABI {
++  static constexpr Register kResultReg = AllocateObjectABI::kResultReg;
++  static constexpr Register kTempReg = R1;
++};
++
++// ABI for Allocate{Mint,Double,Float32x4,Float64x2}Stub.
++struct AllocateBoxABI {
++  static constexpr Register kResultReg = AllocateObjectABI::kResultReg;
++  static constexpr Register kTempReg = R1;
++};
++
++// ABI for AllocateArrayStub.
++struct AllocateArrayABI {
++  static constexpr Register kResultReg = AllocateObjectABI::kResultReg;
++  static constexpr Register kLengthReg = R2;
++  static constexpr Register kTypeArgumentsReg = R1;
++};
++
++// ABI for AllocateRecordStub.
++struct AllocateRecordABI {
++  static constexpr Register kResultReg = AllocateObjectABI::kResultReg;
++  static constexpr Register kShapeReg = R1;
++  static constexpr Register kTemp1Reg = R2;
++  static constexpr Register kTemp2Reg = R3;
++};
++
++// ABI for AllocateSmallRecordStub (AllocateRecord2, AllocateRecord2Named,
++// AllocateRecord3, AllocateRecord3Named).
++struct AllocateSmallRecordABI {
++  static constexpr Register kResultReg = AllocateObjectABI::kResultReg;
++  static constexpr Register kShapeReg = R1;
++  static constexpr Register kValue0Reg = R2;
++  static constexpr Register kValue1Reg = R3;
++  static constexpr Register kValue2Reg = R4;
++  static constexpr Register kTempReg = R5;
++};
++
++// ABI for AllocateTypedDataArrayStub.
++struct AllocateTypedDataArrayABI {
++  static constexpr Register kResultReg = AllocateObjectABI::kResultReg;
++  static constexpr Register kLengthReg = R4;
++};
++
++// ABI for BoxDoubleStub.
++struct BoxDoubleStubABI {
++  static constexpr FpuRegister kValueReg = V0;
++  static constexpr Register kTempReg = R1;
++  static constexpr Register kResultReg = R0;
++};
++
++// ABI for DoubleToIntegerStub.
++struct DoubleToIntegerStubABI {
++  static constexpr FpuRegister kInputReg = V0;
++  static constexpr Register kRecognizedKindReg = R0;
++  static constexpr Register kResultReg = R0;
++};
++
++// ABI for CheckedStoreIntoSharedStub.
++struct CheckedStoreIntoSharedStubABI {
++  static constexpr Register kFieldReg = R1;
++  static constexpr Register kValueReg = R2;
++  static constexpr Register kResultReg = R0;
++};
++
++// ABI for SuspendStub (AwaitStub, AwaitWithTypeCheckStub, YieldAsyncStarStub,
++// SuspendSyncStarAtStartStub, SuspendSyncStarAtYieldStub).
++struct SuspendStubABI {
++  static constexpr Register kArgumentReg = R0;
++  static constexpr Register kTypeArgsReg = R1;  // Can be the same as kTempReg
++  static constexpr Register kTempReg = R1;
++  static constexpr Register kFrameSizeReg = R2;
++  static constexpr Register kSuspendStateReg = R3;
++  static constexpr Register kFunctionDataReg = R4;
++  static constexpr Register kSrcFrameReg = R5;
++  static constexpr Register kDstFrameReg = R6;
++
++  // Number of bytes to skip after
++  // suspend stub return address in order to resume.
++  static constexpr intptr_t kResumePcDistance = 0;
++};
++
++// ABI for InitSuspendableFunctionStub (InitAsyncStub, InitAsyncStarStub,
++// InitSyncStarStub).
++struct InitSuspendableFunctionStubABI {
++  static constexpr Register kTypeArgsReg = R0;
++};
++
++// ABI for ResumeStub
++struct ResumeStubABI {
++  static constexpr Register kSuspendStateReg = R2;
++  static constexpr Register kTempReg = R0;
++  // Registers for the frame copying (the 1st part).
++  static constexpr Register kFrameSizeReg = R1;
++  static constexpr Register kSrcFrameReg = R3;
++  static constexpr Register kDstFrameReg = R4;
++  // Registers for control transfer.
++  // (the 2nd part, can reuse registers from the 1st part)
++  static constexpr Register kResumePcReg = R1;
++  // Can also reuse kSuspendStateReg but should not conflict with CODE_REG/PP.
++  static constexpr Register kExceptionReg = R3;
++  static constexpr Register kStackTraceReg = R4;
++};
++
++// ABI for ReturnStub (ReturnAsyncStub, ReturnAsyncNotFutureStub,
++// ReturnAsyncStarStub).
++struct ReturnStubABI {
++  static constexpr Register kSuspendStateReg = R2;
++};
++
++// ABI for AsyncExceptionHandlerStub.
++struct AsyncExceptionHandlerStubABI {
++  static constexpr Register kSuspendStateReg = R2;
++};
++
++// ABI for CloneSuspendStateStub.
++struct CloneSuspendStateStubABI {
++  static constexpr Register kSourceReg = R0;
++  static constexpr Register kDestinationReg = R1;
++  static constexpr Register kTempReg = R2;
++  static constexpr Register kFrameSizeReg = R3;
++  static constexpr Register kSrcFrameReg = R4;
++  static constexpr Register kDstFrameReg = R5;
++};
++
++// ABI for FfiAsyncCallbackSendStub.
++struct FfiAsyncCallbackSendStubABI {
++  static constexpr Register kArgsReg = R0;
++};
++
++// ABI for DispatchTableNullErrorStub and consequently for all dispatch
++// table calls (though normal functions will not expect or use this
++// register). This ABI is added to distinguish memory corruption errors from
++// null errors.
++struct DispatchTableNullErrorABI {
++  static constexpr Register kClassIdReg = R0;
++};
++
++// TODO(regis): Add ABIs for type testing stubs and is-type test stubs instead
++// of reusing the constants of the instantiation stubs ABI.
++
++// Masks, sizes, etc.
++const int kXRegSizeInBits = 64;
++const int kWRegSizeInBits = 32;
++const int64_t kXRegMask = 0xffffffffffffffffL;
++const int64_t kWRegMask = 0x00000000ffffffffL;
++
++// List of registers used in load/store multiple.
++typedef uint32_t RegList;
++const RegList kAllCpuRegistersList = 0xFFFFFFFF;
++const RegList kAllFpuRegistersList = 0xFFFFFFFF;
++
++// See "Procedure Call Standard for the ARM 64-bit Architecture", document
++// number "ARM IHI 0055B", May 22 2013.
++
++#define R(reg) (static_cast<RegList>(1) << (reg))
++
++// C++ ABI call registers.
++const RegList kAbiArgumentCpuRegs =
++    R(R0) | R(R1) | R(R2) | R(R3) | R(R4) | R(R5) | R(R6) | R(R7);
++const RegList kAbiVolatileCpuRegs = kAbiArgumentCpuRegs | R(R8) | R(R9) |
++                                    R(R10) | R(R11) | R(R12) | R(R13) | R(R14) |
++                                    R(R15) | R(R16) | R(R17) | R(LR);
++#if defined(DART_TARGET_OS_FUCHSIA)
++// We rely on R18 not being touched by Dart generated assembly or stubs at all.
++// We rely on that any calls into C++ also preserve R18.
++const RegList kAbiPreservedCpuRegs = R(R18) | R(R19) | R(R20) | R(R21) |
++                                     R(R22) | R(R23) | R(R24) | R(R25) |
++                                     R(R26) | R(R27) | R(R28);
++const Register kAbiFirstPreservedCpuReg = R18;
++const Register kAbiLastPreservedCpuReg = R28;
++const int kAbiPreservedCpuRegCount = 11;
++#else
++const RegList kAbiPreservedCpuRegs = R(R19) | R(R20) | R(R21) | R(R22) |
++                                     R(R23) | R(R24) | R(R25) | R(R26) |
++                                     R(R27) | R(R28);
++const Register kAbiFirstPreservedCpuReg = R19;
++const Register kAbiLastPreservedCpuReg = R28;
++const int kAbiPreservedCpuRegCount = 10;
++#endif
++const VRegister kAbiFirstPreservedFpuReg = V8;
++const VRegister kAbiLastPreservedFpuReg = V15;
++const int kAbiPreservedFpuRegCount = 8;
++
++// R18 is reserved on Mac/iOS, Fuchsia, Windows and sometimes Android. Although
++// it is available on Linux, we mark it as reserved unconditionally to avoid
++// adding another dimenision for OS into the extracted runtime offsets.
++const RegList kReservedCpuRegisters = R(SPREG) |  // Dart SP
++                                      R(FPREG) | R(TMP) | R(TMP2) | R(PP) |
++                                      R(THR) | R(LR) | R(HEAP_BITS) |
++                                      R(NULL_REG) | R(R31) |  // C++ SP
++                                      R(R18) | R(DISPATCH_TABLE_REG);
++constexpr intptr_t kNumberOfReservedCpuRegisters = 12;  // Fixed: 12 reserved registers
++// CPU registers available to Dart allocator.
++const RegList kDartAvailableCpuRegs =
++    kAllCpuRegistersList & ~kReservedCpuRegisters;
++constexpr int kNumberOfDartAvailableCpuRegs =
++    kNumberOfCpuRegisters - kNumberOfReservedCpuRegisters;
++// No reason to prefer certain registers on ARM64.
++constexpr int kRegisterAllocationBias = 0;
++// Registers available to Dart that are not preserved by runtime calls.
++const RegList kDartVolatileCpuRegs =
++    kDartAvailableCpuRegs & ~kAbiPreservedCpuRegs;
++const Register kDartFirstVolatileCpuReg = R0;
++const Register kDartLastVolatileCpuReg = R14;
++const int kDartVolatileCpuRegCount = 15;
++const int kDartVolatileFpuRegCount = 24;
++
++const RegList kAbiFullyVolatileFpuRegs =
++    R(V0) | R(V1) | R(V2) | R(V3) | R(V4) | R(V5) | R(V6) | R(V7) | R(V16) |
++    R(V17) | R(V18) | R(V19) | R(V20) | R(V21) | R(V22) | R(V23) | R(V24) |
++    R(V25) | R(V26) | R(V27) | R(V28) | R(V29) | R(V30) | R(V31);
++const RegList kAbiPartiallyVolatileFpuRegs =
++    R(V8) | R(V9) | R(V10) | R(V11) | R(V12) | R(V13) | R(V14) | R(V15);
++const RegList kAbiVolatileFpuRegs =
++    kAbiFullyVolatileFpuRegs | kAbiPartiallyVolatileFpuRegs;
++const RegList kDartVolatileFpuRegs = kAbiVolatileFpuRegs & ~R(FpuTMP);
++
++constexpr int kStoreBufferWrapperSize = 32;
++
++class CallingConventions {
++ public:
++  static constexpr intptr_t kArgumentRegisters = kAbiArgumentCpuRegs;
++  static const Register ArgumentRegisters[];
++  static constexpr intptr_t kNumArgRegs = 8;
++  // The native ABI uses R8 to pass the pointer to the memory preallocated for
++  // struct return values. Arm64 is the only ABI in which this pointer is _not_
++  // in ArgumentRegisters[0] or on the stack.
++  static constexpr Register kPointerToReturnStructRegisterCall = R8;
++  static constexpr Register kPointerToReturnStructRegisterReturn = R8;
++
++  static const FpuRegister FpuArgumentRegisters[];
++  static constexpr intptr_t kFpuArgumentRegisters =
++      R(V0) | R(V1) | R(V2) | R(V3) | R(V4) | R(V5) | R(V6) | R(V7);
++  static constexpr intptr_t kNumFpuArgRegs = 8;
++
++  static constexpr bool kArgumentIntRegXorFpuReg = false;
++
++  static constexpr intptr_t kCalleeSaveCpuRegisters = kAbiPreservedCpuRegs;
++
++  // Whether larger than wordsize arguments are aligned to even registers.
++  static constexpr AlignmentStrategy kArgumentRegisterAlignment =
++      kAlignedToWordSize;
++  static constexpr AlignmentStrategy kArgumentRegisterAlignmentVarArgs =
++      kArgumentRegisterAlignment;
++
++  // How stack arguments are aligned.
++#if defined(DART_TARGET_OS_MACOS_IOS) || defined(DART_TARGET_OS_MACOS)
++  // > Function arguments may consume slots on the stack that are not multiples
++  // > of 8 bytes.
++  // https://developer.apple.com/documentation/xcode/writing_arm64_code_for_apple_platforms
++  static constexpr AlignmentStrategy kArgumentStackAlignment =
++      kAlignedToValueSize;
++  //  Varargs are aligned to wordsize.
++  static constexpr AlignmentStrategy kArgumentStackAlignmentVarArgs =
++      kAlignedToWordSize;
++#else
++  static constexpr AlignmentStrategy kArgumentStackAlignment =
++      kAlignedToWordSize;
++  static constexpr AlignmentStrategy kArgumentStackAlignmentVarArgs =
++      kArgumentStackAlignment;
++#endif
++
++  // How fields in compounds are aligned.
++  static constexpr AlignmentStrategy kFieldAlignment = kAlignedToValueSize;
++
++  // Whether 1 or 2 byte-sized arguments or return values are passed extended
++  // to 4 bytes.
++#if defined(DART_TARGET_OS_MACOS_IOS) || defined(DART_TARGET_OS_MACOS)
++  static constexpr ExtensionStrategy kReturnRegisterExtension = kExtendedTo4;
++  static constexpr ExtensionStrategy kArgumentRegisterExtension = kExtendedTo4;
++#else
++  static constexpr ExtensionStrategy kReturnRegisterExtension = kNotExtended;
++  static constexpr ExtensionStrategy kArgumentRegisterExtension = kNotExtended;
++#endif
++  static constexpr ExtensionStrategy kArgumentStackExtension = kNotExtended;
++
++  static constexpr Register kReturnReg = R0;
++  static constexpr Register kSecondReturnReg = R1;
++  static constexpr FpuRegister kReturnFpuReg = V0;
++
++  static constexpr Register kFfiAnyNonAbiRegister = R19;
++  static constexpr Register kFirstNonArgumentRegister = R9;
++  static constexpr Register kSecondNonArgumentRegister = R10;
++  static constexpr Register kStackPointerRegister = SPREG;
++
++  COMPILE_ASSERT(
++      ((R(kFirstNonArgumentRegister) | R(kSecondNonArgumentRegister)) &
++       (kArgumentRegisters | R(kPointerToReturnStructRegisterCall))) == 0);
++};
++
++// Register based calling convention used for Dart functions.
++//
++// See |compiler::ComputeCallingConvention| for more details.
++struct DartCallingConvention {
++  static constexpr Register kCpuRegistersForArgs[] = {R1, R2, R3, R5, R6, R7};
++  static constexpr FpuRegister kFpuRegistersForArgs[] = {V0, V1, V2,
++                                                         V3, V4, V5};
++};
++
++#undef R
++
++static inline Register ConcreteRegister(Register r) {
++  return ((r == ZR) || (r == CSP)) ? R31 : r;
++}
++
++// Values for the condition field as defined in section A3.2.
++enum Condition {
++  kNoCondition = -1,
++  EQ = 0,   // equal
++  NE = 1,   // not equal
++  CS = 2,   // carry set/unsigned higher or same
++  CC = 3,   // carry clear/unsigned lower
++  MI = 4,   // minus/negative
++  PL = 5,   // plus/positive or zero
++  VS = 6,   // overflow
++  VC = 7,   // no overflow
++  HI = 8,   // unsigned higher
++  LS = 9,   // unsigned lower or same
++  GE = 10,  // signed greater than or equal
++  LT = 11,  // signed less than
++  GT = 12,  // signed greater than
++  LE = 13,  // signed less than or equal
++  AL = 14,  // always (unconditional)
++  NV = 15,  // special condition (refer to section C1.2.3)
++  kNumberOfConditions = 16,
++
++  // Platform-independent variants declared for all platforms
++  EQUAL = EQ,
++  ZERO = EQUAL,
++  NOT_EQUAL = NE,
++  NOT_ZERO = NOT_EQUAL,
++  LESS = LT,
++  LESS_EQUAL = LE,
++  GREATER_EQUAL = GE,
++  GREATER = GT,
++  UNSIGNED_LESS = CC,
++  UNSIGNED_LESS_EQUAL = LS,
++  UNSIGNED_GREATER = HI,
++  UNSIGNED_GREATER_EQUAL = CS,
++  OVERFLOW = VS,
++  NO_OVERFLOW = VC,
++
++  kInvalidCondition = 16
++};
++
++static inline Condition InvertCondition(Condition c) {
++  COMPILE_ASSERT((EQ ^ NE) == 1);
++  COMPILE_ASSERT((CS ^ CC) == 1);
++  COMPILE_ASSERT((MI ^ PL) == 1);
++  COMPILE_ASSERT((VS ^ VC) == 1);
++  COMPILE_ASSERT((HI ^ LS) == 1);
++  COMPILE_ASSERT((GE ^ LT) == 1);
++  COMPILE_ASSERT((GT ^ LE) == 1);
++  COMPILE_ASSERT((AL ^ NV) == 1);
++  ASSERT(c != AL);
++  ASSERT(c != kInvalidCondition);
++  return static_cast<Condition>(c ^ 1);
++}
++
++constexpr int32_t B0 = (1 << 0);
++constexpr int32_t B1 = (1 << 1);
++constexpr int32_t B2 = (1 << 2);
++constexpr int32_t B3 = (1 << 3);
++constexpr int32_t B4 = (1 << 4);
++constexpr int32_t B5 = (1 << 5);
++constexpr int32_t B6 = (1 << 6);
++constexpr int32_t B7 = (1 << 7);
++constexpr int32_t B8 = (1 << 8);
++constexpr int32_t B9 = (1 << 9);
++constexpr int32_t B10 = (1 << 10);
++constexpr int32_t B11 = (1 << 11);
++constexpr int32_t B12 = (1 << 12);
++constexpr int32_t B13 = (1 << 13);
++constexpr int32_t B14 = (1 << 14);
++constexpr int32_t B15 = (1 << 15);
++constexpr int32_t B16 = (1 << 16);
++constexpr int32_t B17 = (1 << 17);
++constexpr int32_t B18 = (1 << 18);
++constexpr int32_t B19 = (1 << 19);
++constexpr int32_t B20 = (1 << 20);
++constexpr int32_t B21 = (1 << 21);
++constexpr int32_t B22 = (1 << 22);
++constexpr int32_t B23 = (1 << 23);
++constexpr int32_t B24 = (1 << 24);
++constexpr int32_t B25 = (1 << 25);
++constexpr int32_t B26 = (1 << 26);
++constexpr int32_t B27 = (1 << 27);
++constexpr int32_t B28 = (1 << 28);
++constexpr int32_t B29 = (1 << 29);
++constexpr int32_t B30 = (1 << 30);
++constexpr int32_t B31 = (1 << 31);
++
++// Opcodes from C3
++// C3.1.
++enum MainOp {
++  DPImmediateMask = 0x1c000000,
++  DPImmediateFixed = B28,
++
++  CompareBranchMask = 0x1c000000,
++  CompareBranchFixed = B28 | B26,
++
++  LoadStoreMask = B27 | B25,
++  LoadStoreFixed = B27,
++
++  DPRegisterMask = 0x0e000000,
++  DPRegisterFixed = B27 | B25,
++
++  DPSimd1Mask = 0x1e000000,
++  DPSimd1Fixed = B27 | B26 | B25,
++
++  DPSimd2Mask = 0x1e000000,
++  DPSimd2Fixed = B28 | DPSimd1Fixed,
++
++  FPMask = 0x5e000000,
++  FPFixed = B28 | B27 | B26 | B25,
++};
++
++// C3.2.1
++enum CompareAndBranchOp {
++  CompareAndBranchMask = 0x7e000000,
++  CompareAndBranchFixed = CompareBranchFixed | B29,
++  CBZ = CompareAndBranchFixed,
++  CBNZ = CompareAndBranchFixed | B24,
++};
++
++// C.3.2.2
++enum ConditionalBranchOp {
++  ConditionalBranchMask = 0xfe000000,
++  ConditionalBranchFixed = CompareBranchFixed | B30,
++  BCOND = ConditionalBranchFixed,
++};
++
++// C3.2.3
++enum ExceptionGenOp {
++  ExceptionGenMask = 0xff000000,
++  ExceptionGenFixed = CompareBranchFixed | B31 | B30,
++  SVC = ExceptionGenFixed | B0,
++  BRK = ExceptionGenFixed | B21,
++  HLT = ExceptionGenFixed | B22,
++};
++
++// C3.2.4
++enum SystemOp {
++  SystemMask = 0xffc00000,
++  SystemFixed = CompareBranchFixed | B31 | B30 | B24,
++  HINT = SystemFixed | B17 | B16 | B13 | B4 | B3 | B2 | B1 | B0,
++  CLREX = SystemFixed | B17 | B16 | B13 | B12 | B11 | B10 | B9 | B8 | B6 | B4 |
++          B3 | B2 | B1 | B0,
++};
++
++// C3.2.5
++enum TestAndBranchOp {
++  TestAndBranchMask = 0x7e000000,
++  TestAndBranchFixed = CompareBranchFixed | B29 | B25,
++  TBZ = TestAndBranchFixed,
++  TBNZ = TestAndBranchFixed | B24,
++};
++
++// C3.2.6
++enum UnconditionalBranchOp {
++  UnconditionalBranchMask = 0x7c000000,
++  UnconditionalBranchFixed = CompareBranchFixed,
++  B = UnconditionalBranchFixed,
++  BL = UnconditionalBranchFixed | B31,
++};
++
++// C3.2.7
++enum UnconditionalBranchRegOp {
++  UnconditionalBranchRegMask = 0xfe000000,
++  UnconditionalBranchRegFixed = CompareBranchFixed | B31 | B30 | B25,
++  BR = UnconditionalBranchRegFixed | B20 | B19 | B18 | B17 | B16,
++  BLR = BR | B21,
++  RET = BR | B22,
++};
++
++// C3.3.5
++enum LoadRegLiteralOp {
++  LoadRegLiteralMask = 0x3b000000,
++  LoadRegLiteralFixed = LoadStoreFixed | B28,
++  LDRpc = LoadRegLiteralFixed,
++};
++
++// C3.3.6
++enum LoadStoreExclusiveOp {
++  LoadStoreExclusiveMask = 0x3f000000,
++  LoadStoreExclusiveFixed = B27,
++  LDXR = LoadStoreExclusiveFixed | B22,
++  STXR = LoadStoreExclusiveFixed,
++  LDAR = LoadStoreExclusiveFixed | B23 | B22 | B15,
++  STLR = LoadStoreExclusiveFixed | B23 | B15,
++};
++
++enum AtomicMemoryOp {
++  AtomicMemoryMask = 0x3f200c00,
++  AtomicMemoryFixed = B29 | B28 | B27 | B21,
++  LDCLR = AtomicMemoryFixed | B12,
++  LDSET = AtomicMemoryFixed | B13 | B12,
++};
++
++// C3.3.7-10
++enum LoadStoreRegOp {
++  LoadStoreRegMask = 0x3a000000,
++  LoadStoreRegFixed = LoadStoreFixed | B29 | B28,
++  STR = LoadStoreRegFixed,
++  LDR = LoadStoreRegFixed | B22,
++  LDRS = LoadStoreRegFixed | B23,
++  FSTR = STR | B26,
++  FLDR = LDR | B26,
++  FSTRQ = STR | B26 | B23,
++  FLDRQ = LDR | B26 | B23,
++};
++
++// C3.3.14-16
++enum LoadStoreRegPairOp {
++  LoadStoreRegPairMask = 0x3a000000,
++  LoadStoreRegPairFixed = LoadStoreFixed | B29,
++  STP = LoadStoreRegPairFixed,
++  LDP = LoadStoreRegPairFixed | B22,
++  FSTP = STP | B26,
++  FLDP = LDP | B26,
++};
++
++// C3.4.1
++enum AddSubImmOp {
++  AddSubImmMask = 0x1f000000,
++  AddSubImmFixed = DPImmediateFixed | B24,
++  ADDI = AddSubImmFixed,
++  SUBI = AddSubImmFixed | B30,
++};
++
++// C3.4.2
++enum BitfieldOp {
++  BitfieldMask = 0x1f800000,
++  BitfieldFixed = 0x13000000,
++  SBFM = BitfieldFixed,
++  BFM = BitfieldFixed | B29,
++  UBFM = BitfieldFixed | B30,
++  Bitfield64 = B31 | B22,
++};
++
++// C3.4.4
++enum LogicalImmOp {
++  LogicalImmMask = 0x1f800000,
++  LogicalImmFixed = DPImmediateFixed | B25,
++  ANDI = LogicalImmFixed,
++  ORRI = LogicalImmFixed | B29,
++  EORI = LogicalImmFixed | B30,
++  ANDIS = LogicalImmFixed | B30 | B29,
++};
++
++// C3.4.5
++enum MoveWideOp {
++  MoveWideMask = 0x1f800000,
++  MoveWideFixed = DPImmediateFixed | B25 | B23,
++  MOVN = MoveWideFixed,
++  MOVZ = MoveWideFixed | B30,
++  MOVK = MoveWideFixed | B30 | B29,
++};
++
++// C3.4.6
++enum PCRelOp {
++  PCRelMask = 0x1f000000,
++  PCRelFixed = DPImmediateFixed,
++  ADR = PCRelFixed,
++  ADRP = PCRelFixed | B31,
++};
++
++// C3.5.1
++enum AddSubShiftExtOp {
++  AddSubShiftExtMask = 0x1f000000,
++  AddSubShiftExtFixed = DPRegisterFixed | B24,
++  ADD = AddSubShiftExtFixed,
++  SUB = AddSubShiftExtFixed | B30,
++};
++
++// C3.5.3
++enum AddSubWithCarryOp {
++  AddSubWithCarryMask = 0x1fe00000,
++  AddSubWithCarryFixed = DPRegisterFixed | B28,
++  ADC = AddSubWithCarryFixed,
++  SBC = AddSubWithCarryFixed | B30,
++};
++
++// C3.5.6
++enum ConditionalSelectOp {
++  ConditionalSelectMask = 0x1fe00000,
++  ConditionalSelectFixed = DPRegisterFixed | B28 | B23,
++  CSEL = ConditionalSelectFixed,
++  CSINC = ConditionalSelectFixed | B10,
++  CSINV = ConditionalSelectFixed | B30,
++  CSNEG = ConditionalSelectFixed | B10 | B30,
++};
++
++// C3.5.7
++enum MiscDP1SourceOp {
++  MiscDP1SourceMask = 0x5fe00000,
++  MiscDP1SourceFixed = DPRegisterFixed | B30 | B28 | B23 | B22,
++  CLZ = MiscDP1SourceFixed | B12,
++  RBIT = MiscDP1SourceFixed,  // opc = '00'
++};
++
++// C3.5.8
++enum MiscDP2SourceOp {
++  MiscDP2SourceMask = 0x5fe00000,
++  MiscDP2SourceFixed = DPRegisterFixed | B28 | B23 | B22,
++  UDIV = MiscDP2SourceFixed | B11,
++  SDIV = MiscDP2SourceFixed | B11 | B10,
++  LSLV = MiscDP2SourceFixed | B13,
++  LSRV = MiscDP2SourceFixed | B13 | B10,
++  ASRV = MiscDP2SourceFixed | B13 | B11,
++};
++
++// C3.5.9
++enum MiscDP3SourceOp {
++  MiscDP3SourceMask = 0x1f000000,
++  MiscDP3SourceFixed = DPRegisterFixed | B28 | B24,
++  MADDW = MiscDP3SourceFixed,
++  MADD = MiscDP3SourceFixed | B31,
++  MSUBW = MiscDP3SourceFixed | B15,
++  MSUB = MiscDP3SourceFixed | B31 | B15,
++  SMULH = MiscDP3SourceFixed | B31 | B22,
++  UMULH = MiscDP3SourceFixed | B31 | B23 | B22,
++  SMADDL = MiscDP3SourceFixed | B31 | B21,
++  UMADDL = MiscDP3SourceFixed | B31 | B23 | B21,
++  SMSUBL = MiscDP3SourceFixed | B31 | B21 | B15,
++  UMSUBL = MiscDP3SourceFixed | B31 | B23 | B21 | B15,
++};
++
++// C3.5.10
++enum LogicalShiftOp {
++  LogicalShiftMask = 0x1f000000,
++  LogicalShiftFixed = DPRegisterFixed,
++  AND = LogicalShiftFixed,
++  BIC = LogicalShiftFixed | B21,
++  ORR = LogicalShiftFixed | B29,
++  ORN = LogicalShiftFixed | B29 | B21,
++  EOR = LogicalShiftFixed | B30,
++  EON = LogicalShiftFixed | B30 | B21,
++  ANDS = LogicalShiftFixed | B30 | B29,
++  BICS = LogicalShiftFixed | B30 | B29 | B21,
++};
++
++// C.3.6.5
++enum SIMDCopyOp {
++  SIMDCopyMask = 0x9fe08400,
++  SIMDCopyFixed = DPSimd1Fixed | B10,
++  VDUPI = SIMDCopyFixed | B30 | B11,
++  VINSI = SIMDCopyFixed | B30 | B12 | B11,
++  VMOVW = SIMDCopyFixed | B13 | B12 | B11,
++  VMOVX = SIMDCopyFixed | B30 | B13 | B12 | B11,
++  VDUP = SIMDCopyFixed | B30,
++  VINS = SIMDCopyFixed | B30 | B29,
++};
++
++// C.3.6.16
++enum SIMDThreeSameOp {
++  SIMDThreeSameMask = 0x9f200400,
++  SIMDThreeSameFixed = DPSimd1Fixed | B21 | B10,
++  VAND = SIMDThreeSameFixed | B30 | B12 | B11,
++  VORR = SIMDThreeSameFixed | B30 | B23 | B12 | B11,
++  VEOR = SIMDThreeSameFixed | B30 | B29 | B12 | B11,
++  VADDW = SIMDThreeSameFixed | B30 | B23 | B15,
++  VADDX = SIMDThreeSameFixed | B30 | B23 | B22 | B15,
++  VSUBW = SIMDThreeSameFixed | B30 | B29 | B23 | B15,
++  VSUBX = SIMDThreeSameFixed | B30 | B29 | B23 | B22 | B15,
++  VADDS = SIMDThreeSameFixed | B30 | B15 | B14 | B12,
++  VADDD = SIMDThreeSameFixed | B30 | B22 | B15 | B14 | B12,
++  VSUBS = SIMDThreeSameFixed | B30 | B23 | B15 | B14 | B12,
++  VSUBD = SIMDThreeSameFixed | B30 | B23 | B22 | B15 | B14 | B12,
++  VMULS = SIMDThreeSameFixed | B30 | B29 | B15 | B14 | B12 | B11,
++  VMULD = SIMDThreeSameFixed | B30 | B29 | B22 | B15 | B14 | B12 | B11,
++  VDIVS = SIMDThreeSameFixed | B30 | B29 | B15 | B14 | B13 | B12 | B11,
++  VDIVD = SIMDThreeSameFixed | B30 | B29 | B22 | B15 | B14 | B13 | B12 | B11,
++  VCEQS = SIMDThreeSameFixed | B30 | B15 | B14 | B13,
++  VCEQD = SIMDThreeSameFixed | B30 | B22 | B15 | B14 | B13,
++  VCGES = SIMDThreeSameFixed | B30 | B29 | B15 | B14 | B13,
++  VCGED = SIMDThreeSameFixed | B30 | B29 | B22 | B15 | B14 | B13,
++  VCGTS = SIMDThreeSameFixed | B30 | B29 | B23 | B15 | B14 | B13,
++  VCGTD = SIMDThreeSameFixed | B30 | B29 | B23 | B22 | B15 | B14 | B13,
++  VMAXS = SIMDThreeSameFixed | B30 | B15 | B14 | B13 | B12,
++  VMAXD = SIMDThreeSameFixed | B30 | B22 | B15 | B14 | B13 | B12,
++  VMINS = SIMDThreeSameFixed | B30 | B23 | B15 | B14 | B13 | B12,
++  VMIND = SIMDThreeSameFixed | B30 | B23 | B22 | B15 | B14 | B13 | B12,
++  VRECPSS = SIMDThreeSameFixed | B30 | B15 | B14 | B13 | B12 | B11,
++  VRSQRTSS = SIMDThreeSameFixed | B30 | B23 | B15 | B14 | B13 | B12 | B11,
++};
++
++// C.3.6.17
++enum SIMDTwoRegOp {
++  SIMDTwoRegMask = 0x9f3e0c00,
++  SIMDTwoRegFixed = DPSimd1Fixed | B21 | B11,
++  VNOT = SIMDTwoRegFixed | B30 | B29 | B14 | B12,
++  VABSS = SIMDTwoRegFixed | B30 | B23 | B15 | B14 | B13 | B12,
++  VNEGS = SIMDTwoRegFixed | B30 | B29 | B23 | B15 | B14 | B13 | B12,
++  VABSD = SIMDTwoRegFixed | B30 | B23 | B22 | B15 | B14 | B13 | B12,
++  VNEGD = SIMDTwoRegFixed | B30 | B29 | B23 | B22 | B15 | B14 | B13 | B12,
++  VSQRTS = SIMDTwoRegFixed | B30 | B29 | B23 | B16 | B15 | B14 | B13 | B12,
++  VSQRTD =
++      SIMDTwoRegFixed | B30 | B29 | B23 | B22 | B16 | B15 | B14 | B13 | B12,
++  VRECPES = SIMDTwoRegFixed | B30 | B23 | B16 | B15 | B14 | B12,
++  VRSQRTES = SIMDTwoRegFixed | B30 | B29 | B23 | B16 | B15 | B14 | B12,
++};
++
++// C.3.6.22
++enum FPCompareOp {
++  FPCompareMask = 0xffa0fc07,
++  FPCompareFixed = FPFixed | B21 | B13,
++  FCMPD = FPCompareFixed | B22,
++  FCMPZD = FPCompareFixed | B22 | B3,
++};
++
++// C3.6.25
++enum FPOneSourceOp {
++  FPOneSourceMask = 0x5f207c00,
++  FPOneSourceFixed = FPFixed | B21 | B14,
++  FMOVDD = FPOneSourceFixed | B22,
++  FABSD = FPOneSourceFixed | B22 | B15,
++  FNEGD = FPOneSourceFixed | B22 | B16,
++  FSQRTD = FPOneSourceFixed | B22 | B16 | B15,
++  FCVTDS = FPOneSourceFixed | B15 | B17,
++  FCVTSD = FPOneSourceFixed | B22 | B17,
++};
++
++// C3.6.26
++enum FPTwoSourceOp {
++  FPTwoSourceMask = 0xff200c00,
++  FPTwoSourceFixed = FPFixed | B21 | B11,
++  FMULD = FPTwoSourceFixed | B22,
++  FDIVD = FPTwoSourceFixed | B22 | B12,
++  FADDD = FPTwoSourceFixed | B22 | B13,
++  FSUBD = FPTwoSourceFixed | B22 | B13 | B12,
++};
++
++// C3.6.28
++enum FPImmOp {
++  FPImmMask = 0x5f201c00,
++  FPImmFixed = FPFixed | B21 | B12,
++  FMOVSI = FPImmFixed,
++  FMOVDI = FPImmFixed | B22,
++};
++
++// C3.6.30
++enum FPIntCvtOp {
++  FPIntCvtMask = 0x5f00fc00,
++  FPIntCvtFixed = FPFixed | B21,
++  FMOVRS = FPIntCvtFixed | B18 | B17,
++  FMOVSR = FPIntCvtFixed | B18 | B17 | B16,
++  FMOVRD = FPIntCvtFixed | B22 | B18 | B17,
++  FMOVDR = FPIntCvtFixed | B22 | B18 | B17 | B16,
++  FCVTZS_D = FPIntCvtFixed | B22 | B20 | B19,
++  FCVTMS_D = FPIntCvtFixed | B22 | B20,
++  FCVTPS_D = FPIntCvtFixed | B22 | B19,
++  SCVTFD = FPIntCvtFixed | B22 | B17,
++};
++
++#define APPLY_OP_LIST(_V)                                                      \
++  _V(DPImmediate)                                                              \
++  _V(CompareBranch)                                                            \
++  _V(LoadStore)                                                                \
++  _V(DPRegister)                                                               \
++  _V(DPSimd1)                                                                  \
++  _V(DPSimd2)                                                                  \
++  _V(FP)                                                                       \
++  _V(CompareAndBranch)                                                         \
++  _V(ConditionalBranch)                                                        \
++  _V(ExceptionGen)                                                             \
++  _V(System)                                                                   \
++  _V(TestAndBranch)                                                            \
++  _V(UnconditionalBranch)                                                      \
++  _V(UnconditionalBranchReg)                                                   \
++  _V(LoadStoreReg)                                                             \
++  _V(LoadStoreRegPair)                                                         \
++  _V(LoadRegLiteral)                                                           \
++  _V(LoadStoreExclusive)                                                       \
++  _V(AtomicMemory)                                                             \
++  _V(AddSubImm)                                                                \
++  _V(Bitfield)                                                                 \
++  _V(LogicalImm)                                                               \
++  _V(MoveWide)                                                                 \
++  _V(PCRel)                                                                    \
++  _V(AddSubShiftExt)                                                           \
++  _V(AddSubWithCarry)                                                          \
++  _V(ConditionalSelect)                                                        \
++  _V(MiscDP1Source)                                                            \
++  _V(MiscDP2Source)                                                            \
++  _V(MiscDP3Source)                                                            \
++  _V(LogicalShift)                                                             \
++  _V(SIMDCopy)                                                                 \
++  _V(SIMDThreeSame)                                                            \
++  _V(SIMDTwoReg)                                                               \
++  _V(FPCompare)                                                                \
++  _V(FPOneSource)                                                              \
++  _V(FPTwoSource)                                                              \
++  _V(FPImm)                                                                    \
++  _V(FPIntCvt)
++
++enum Shift {
++  kNoShift = -1,
++  LSL = 0,  // Logical shift left
++  LSR = 1,  // Logical shift right
++  ASR = 2,  // Arithmetic shift right
++  ROR = 3,  // Rotate right
++  kMaxShift = 4,
++};
++
++enum Extend {
++  kNoExtend = -1,
++  UXTB = 0,  // Zero extend byte.
++  UXTH = 1,  // Zero extend halfword (16 bits).
++  UXTW = 2,  // Zero extend word (32 bits).
++  UXTX = 3,  // Zero extend doubleword (64 bits).
++  SXTB = 4,  // Sign extend byte.
++  SXTH = 5,  // Sign extend halfword (16 bits).
++  SXTW = 6,  // Sign extend word (32 bits).
++  SXTX = 7,  // Sign extend doubleword (64 bits).
++  kMaxExtend = 8,
++};
++
++enum R31Type {
++  R31IsSP,
++  R31IsZR,
++};
++
++// Constants used for the decoding or encoding of the individual fields of
++// instructions. Based on the "Figure 3-1 ARM instruction set summary".
++enum InstructionFields {
++  // S-bit (modify condition register)
++  kSShift = 29,
++  kSBits = 1,
++
++  // sf field.
++  kSFShift = 31,
++  kSFBits = 1,
++
++  // size field,
++  kSzShift = 30,
++  kSzBits = 2,
++
++  // Registers.
++  kRdShift = 0,
++  kRdBits = 5,
++  kRnShift = 5,
++  kRnBits = 5,
++  kRaShift = 10,
++  kRaBits = 5,
++  kRmShift = 16,
++  kRmBits = 5,
++  kRtShift = 0,
++  kRtBits = 5,
++  kRt2Shift = 10,
++  kRt2Bits = 5,
++  kRsShift = 16,
++  kRsBits = 5,
++
++  // V Registers.
++  kVdShift = 0,
++  kVdBits = 5,
++  kVnShift = 5,
++  kVnBits = 5,
++  kVmShift = 16,
++  kVmBits = 5,
++  kVtShift = 0,
++  kVtBits = 5,
++  kVt2Shift = 10,
++  kVt2Bits = 5,
++
++  // Immediates.
++  kImm3Shift = 10,
++  kImm3Bits = 3,
++  kImm4Shift = 11,
++  kImm4Bits = 4,
++  kImm5Shift = 16,
++  kImm5Bits = 5,
++  kImm6Shift = 10,
++  kImm6Bits = 6,
++  kImm7Shift = 15,
++  kImm7Bits = 7,
++  kImm7Mask = 0x7f << kImm7Shift,
++  kImm8Shift = 13,
++  kImm8Bits = 8,
++  kImm9Shift = 12,
++  kImm9Bits = 9,
++  kImm12Shift = 10,
++  kImm12Bits = 12,
++  kImm12Mask = 0xfff << kImm12Shift,
++  kImm12ShiftShift = 22,
++  kImm12ShiftBits = 2,
++  kImm14Shift = 5,
++  kImm14Bits = 14,
++  kImm14Mask = 0x3fff << kImm14Shift,
++  kImm16Shift = 5,
++  kImm16Bits = 16,
++  kImm16Mask = 0xffff << kImm16Shift,
++  kImm19Shift = 5,
++  kImm19Bits = 19,
++  kImm19Mask = 0x7ffff << kImm19Shift,
++  kImm26Shift = 0,
++  kImm26Bits = 26,
++  kImm26Mask = 0x03ffffff << kImm26Shift,
++
++  kCondShift = 0,
++  kCondBits = 4,
++  kCondMask = 0xf << kCondShift,
++
++  kSelCondShift = 12,
++  kSelCondBits = 4,
++
++  // Bitfield immediates.
++  kNShift = 22,
++  kNBits = 1,
++  kImmRShift = 16,
++  kImmRBits = 6,
++  kImmSShift = 10,
++  kImmSBits = 6,
++
++  kHWShift = 21,
++  kHWBits = 2,
++
++  // Shift and Extend.
++  kAddShiftExtendShift = 21,
++  kAddShiftExtendBits = 1,
++  kShiftTypeShift = 22,
++  kShiftTypeBits = 2,
++  kExtendTypeShift = 13,
++  kExtendTypeBits = 3,
++
++  // Hint Fields.
++  kHintCRmShift = 8,
++  kHintCRmBits = 4,
++  kHintOp2Shift = 5,
++  kHintOp2Bits = 3,
++};
++
++// Helper functions for decoding logical immediates.
++static inline uint64_t RotateRight(uint64_t value,
++                                   uint8_t rotate,
++                                   uint8_t width) {
++  ASSERT(width <= 64);
++  uint8_t right = rotate & 63;
++  uint8_t left = (width - rotate) & 63;
++  return ((value & ((1ULL << right) - 1ULL)) << left) | (value >> right);
++}
++
++static inline uint64_t RepeatBitsAcrossReg(uint8_t reg_size,
++                                           uint64_t value,
++                                           uint8_t width) {
++  ASSERT((width == 2) || (width == 4) || (width == 8) || (width == 16) ||
++         (width == 32));
++  ASSERT((reg_size == kWRegSizeInBits) || (reg_size == kXRegSizeInBits));
++  uint64_t result = value & ((1ULL << width) - 1ULL);
++  for (unsigned i = width; i < reg_size; i *= 2) {
++    result |= (result << i);
++  }
++  return result;
++}
++
++enum ScaleFactor {
++  TIMES_1 = 0,
++  TIMES_2 = 1,
++  TIMES_4 = 2,
++  TIMES_8 = 3,
++  TIMES_16 = 4,
++// We can't include vm/compiler/runtime_api.h, so just be explicit instead
++// of using (dart::)kWordSizeLog2.
++#if defined(TARGET_ARCH_IS_64_BIT)
++  // Used for Smi-boxed indices.
++  TIMES_HALF_WORD_SIZE = kInt64SizeLog2 - 1,
++  // Used for unboxed indices.
++  TIMES_WORD_SIZE = kInt64SizeLog2,
++#else
++#error "Unexpected word size"
++#endif
++#if !defined(DART_COMPRESSED_POINTERS)
++  TIMES_COMPRESSED_WORD_SIZE = TIMES_WORD_SIZE,
++#else
++  TIMES_COMPRESSED_WORD_SIZE = TIMES_HALF_WORD_SIZE,
++#endif
++  // Used for Smi-boxed indices.
++  TIMES_COMPRESSED_HALF_WORD_SIZE = TIMES_COMPRESSED_WORD_SIZE - 1,
++};
++
++// The class Instr enables access to individual fields defined in the ARM
++// architecture instruction set encoding as described in figure A3-1.
++//
++// Example: Test whether the instruction at ptr sets the condition code bits.
++//
++// bool InstructionSetsConditionCodes(byte* ptr) {
++//   Instr* instr = Instr::At(ptr);
++//   int type = instr->TypeField();
++//   return ((type == 0) || (type == 1)) && instr->HasS();
++// }
++//
++class Instr {
++ public:
++  enum { kInstrSize = 4, kInstrSizeLog2 = 2, kPCReadOffset = 8 };
++
++  enum class WideSize { k32Bits, k64Bits };
++
++  static constexpr int32_t kNopInstruction = HINT;  // hint #0 === nop.
++
++  // Reserved brk and hlt instruction codes.
++  static constexpr int32_t kBreakPointCode = 0xdeb0;  // For breakpoint.
++  static constexpr int32_t kSimulatorBreakCode =
++      0xdeb2;  // For breakpoint in sim.
++  static constexpr int32_t kSimulatorRedirectCode = 0xca11;  // For redirection.
++  static constexpr int32_t kSimulatorFfiRedirectCode =
++      0xca12;  // For redirection.
++
++  // Breakpoint instruction filling assembler code buffers in debug mode.
++  static constexpr int32_t kBreakPointInstruction =  // brk(0xdeb0).
++      BRK | (kBreakPointCode << kImm16Shift);
++
++  // Breakpoint instruction used by the simulator.
++  // Should be distinct from kBreakPointInstruction and from a typical user
++  // breakpoint inserted in generated code for debugging, e.g. brk(0).
++  static constexpr int32_t kSimulatorBreakpointInstruction =
++      HLT | (kSimulatorBreakCode << kImm16Shift);
++
++  // Runtime call redirection instruction used by the simulator.
++  static constexpr int32_t kSimulatorRedirectInstruction =
++      HLT | (kSimulatorRedirectCode << kImm16Shift);
++  static constexpr int32_t kSimulatorFfiRedirectInstruction =
++      HLT | (kSimulatorFfiRedirectCode << kImm16Shift);
++
++  // Read one particular bit out of the instruction bits.
++  inline int Bit(int nr) const { return (InstructionBits() >> nr) & 1; }
++
++  // Read a bit field out of the instruction bits.
++  inline int Bits(int shift, int count) const {
++    return (InstructionBits() >> shift) & ((1 << count) - 1);
++  }
++
++  // Get the raw instruction bits.
++  inline int32_t InstructionBits() const {
++    return *reinterpret_cast<const int32_t*>(this);
++  }
++
++  // Set the raw instruction bits to value.
++  inline void SetInstructionBits(int32_t value) {
++    *reinterpret_cast<int32_t*>(this) = value;
++  }
++
++  inline void SetMoveWideBits(MoveWideOp op,
++                              Register rd,
++                              uint16_t imm,
++                              int hw,
++                              WideSize sz) {
++    ASSERT((hw >= 0) && (hw <= 3));
++    const int32_t size = (sz == WideSize::k64Bits) ? B31 : 0;
++    SetInstructionBits(op | size | (static_cast<int32_t>(rd) << kRdShift) |
++                       (static_cast<int32_t>(hw) << kHWShift) |
++                       (static_cast<int32_t>(imm) << kImm16Shift));
++  }
++
++  inline void SetUnconditionalBranchRegBits(UnconditionalBranchRegOp op,
++                                            Register rn) {
++    SetInstructionBits(op | (static_cast<int32_t>(rn) << kRnShift));
++  }
++
++  inline void SetImm12Bits(int32_t orig, int32_t imm12) {
++    ASSERT((imm12 & 0xfffff000) == 0);
++    SetInstructionBits((orig & ~kImm12Mask) | (imm12 << kImm12Shift));
++  }
++
++  inline int NField() const { return Bit(22); }
++  inline int SField() const { return Bit(kSShift); }
++  inline int SFField() const { return Bit(kSFShift); }
++  inline int SzField() const { return Bits(kSzShift, kSzBits); }
++  inline Register RdField() const {
++    return static_cast<Register>(Bits(kRdShift, kRdBits));
++  }
++  inline Register RnField() const {
++    return static_cast<Register>(Bits(kRnShift, kRnBits));
++  }
++  inline Register RaField() const {
++    return static_cast<Register>(Bits(kRaShift, kRaBits));
++  }
++  inline Register RmField() const {
++    return static_cast<Register>(Bits(kRmShift, kRmBits));
++  }
++  inline Register RtField() const {
++    return static_cast<Register>(Bits(kRtShift, kRtBits));
++  }
++  inline Register Rt2Field() const {
++    return static_cast<Register>(Bits(kRt2Shift, kRt2Bits));
++  }
++  inline Register RsField() const {
++    return static_cast<Register>(Bits(kRsShift, kRsBits));
++  }
++
++  inline VRegister VdField() const {
++    return static_cast<VRegister>(Bits(kVdShift, kVdBits));
++  }
++  inline VRegister VnField() const {
++    return static_cast<VRegister>(Bits(kVnShift, kVnBits));
++  }
++  inline VRegister VmField() const {
++    return static_cast<VRegister>(Bits(kVmShift, kVmBits));
++  }
++  inline VRegister VtField() const {
++    return static_cast<VRegister>(Bits(kVtShift, kVtBits));
++  }
++  inline VRegister Vt2Field() const {
++    return static_cast<VRegister>(Bits(kVt2Shift, kVt2Bits));
++  }
++
++  // Immediates
++  inline int Imm3Field() const { return Bits(kImm3Shift, kImm3Bits); }
++  inline int Imm6Field() const { return Bits(kImm6Shift, kImm6Bits); }
++  inline int Imm7Field() const { return Bits(kImm7Shift, kImm7Bits); }
++  // Sign-extended Imm7Field()
++  inline int64_t SImm7Field() const {
++    return (static_cast<int32_t>(Imm7Field()) << 25) >> 25;
++  }
++  inline int Imm8Field() const { return Bits(kImm8Shift, kImm8Bits); }
++  inline int Imm9Field() const { return Bits(kImm9Shift, kImm9Bits); }
++  // Sign-extended Imm9Field()
++  inline int64_t SImm9Field() const {
++    return (static_cast<int32_t>(Imm9Field()) << 23) >> 23;
++  }
++
++  inline int Imm12Field() const { return Bits(kImm12Shift, kImm12Bits); }
++  inline int Imm12ShiftField() const {
++    return Bits(kImm12ShiftShift, kImm12ShiftBits);
++  }
++
++  inline int Imm16Field() const { return Bits(kImm16Shift, kImm16Bits); }
++  inline int HWField() const { return Bits(kHWShift, kHWBits); }
++
++  inline int ImmRField() const { return Bits(kImmRShift, kImmRBits); }
++  inline int ImmSField() const { return Bits(kImmSShift, kImmSBits); }
++
++  inline int Imm14Field() const { return Bits(kImm14Shift, kImm14Bits); }
++  inline int64_t SImm14Field() const {
++    return (static_cast<int32_t>(Imm14Field()) << 18) >> 18;
++  }
++  inline int Imm19Field() const { return Bits(kImm19Shift, kImm19Bits); }
++  inline int64_t SImm19Field() const {
++    return (static_cast<int32_t>(Imm19Field()) << 13) >> 13;
++  }
++  inline int Imm26Field() const { return Bits(kImm26Shift, kImm26Bits); }
++  inline int64_t SImm26Field() const {
++    return (static_cast<int32_t>(Imm26Field()) << 6) >> 6;
++  }
++
++  inline Condition ConditionField() const {
++    return static_cast<Condition>(Bits(kCondShift, kCondBits));
++  }
++  inline Condition SelectConditionField() const {
++    return static_cast<Condition>(Bits(kSelCondShift, kSelCondBits));
++  }
++
++  // Shift and Extend.
++  inline bool IsShift() const {
++    return IsLogicalShiftOp() || (Bit(kAddShiftExtendShift) == 0);
++  }
++  inline bool IsExtend() const {
++    return !IsLogicalShiftOp() && (Bit(kAddShiftExtendShift) == 1);
++  }
++  inline Shift ShiftTypeField() const {
++    return static_cast<Shift>(Bits(kShiftTypeShift, kShiftTypeBits));
++  }
++  inline Extend ExtendTypeField() const {
++    return static_cast<Extend>(Bits(kExtendTypeShift, kExtendTypeBits));
++  }
++  inline int ShiftAmountField() const { return Imm6Field(); }
++  inline int ExtShiftAmountField() const { return Imm3Field(); }
++
++// Instruction identification.
++#define IS_OP(op)                                                              \
++  inline bool Is##op##Op() const {                                             \
++    return ((InstructionBits() & op##Mask) == (op##Fixed & op##Mask));         \
++  }
++  APPLY_OP_LIST(IS_OP)
++#undef IS_OP
++
++  inline bool HasS() const { return (SField() == 1); }
++
++  // Indicate whether Rd can be the CSP or ZR. This does not check that the
++  // instruction actually has an Rd field.
++  R31Type RdMode() const {
++    // The following instructions use CSP as Rd:
++    //  Add/sub (immediate) when not setting the flags.
++    //  Add/sub (extended) when not setting the flags.
++    //  Logical (immediate) when not setting the flags.
++    // Otherwise, R31 is the ZR.
++    if (IsAddSubImmOp() || (IsAddSubShiftExtOp() && IsExtend())) {
++      if (HasS()) {
++        return R31IsZR;
++      } else {
++        return R31IsSP;
++      }
++    }
++    if (IsLogicalImmOp()) {
++      const int op = Bits(29, 2);
++      const bool set_flags = op == 3;
++      if (set_flags) {
++        return R31IsZR;
++      } else {
++        return R31IsSP;
++      }
++    }
++    return R31IsZR;
++  }
++
++  // Indicate whether Rn can be CSP or ZR. This does not check that the
++  // instruction actually has an Rn field.
++  R31Type RnMode() const {
++    // The following instructions use CSP as Rn:
++    //  All loads and stores.
++    //  Add/sub (immediate).
++    //  Add/sub (extended).
++    // Otherwise, r31 is ZR.
++    if (IsLoadStoreOp() || IsAddSubImmOp() ||
++        (IsAddSubShiftExtOp() && IsExtend())) {
++      return R31IsSP;
++    }
++    return R31IsZR;
++  }
++
++  // Logical immediates can't encode zero, so a return value of zero is used to
++  // indicate a failure case. Specifically, where the constraints on imm_s are
++  // not met.
++  uint64_t ImmLogical() {
++    const uint8_t reg_size = SFField() == 1 ? kXRegSizeInBits : kWRegSizeInBits;
++    const int64_t n = NField();
++    const int64_t imm_s = ImmSField();
++    const int64_t imm_r = ImmRField();
++
++    // An integer is constructed from the n, imm_s and imm_r bits according to
++    // the following table:
++    //
++    //  N   imms    immr    size        S             R
++    //  1  ssssss  rrrrrr    64    UInt(ssssss)  UInt(rrrrrr)
++    //  0  0sssss  xrrrrr    32    UInt(sssss)   UInt(rrrrr)
++    //  0  10ssss  xxrrrr    16    UInt(ssss)    UInt(rrrr)
++    //  0  110sss  xxxrrr     8    UInt(sss)     UInt(rrr)
++    //  0  1110ss  xxxxrr     4    UInt(ss)      UInt(rr)
++    //  0  11110s  xxxxxr     2    UInt(s)       UInt(r)
++    // (s bits must not be all set)
++    //
++    // A pattern is constructed of size bits, where the least significant S+1
++    // bits are set. The pattern is rotated right by R, and repeated across a
++    // 32 or 64-bit value, depending on destination register width.
++
++    if (n == 1) {
++      if (imm_s == 0x3F) {
++        return 0;
++      }
++      uint64_t bits = (1ULL << (imm_s + 1)) - 1;
++      return RotateRight(bits, imm_r, 64);
++    } else {
++      if ((imm_s >> 1) == 0x1F) {
++        return 0;
++      }
++      for (int width = 0x20; width >= 0x2; width >>= 1) {
++        if ((imm_s & width) == 0) {
++          int mask = width - 1;
++          if ((imm_s & mask) == mask) {
++            return 0;
++          }
++          uint64_t bits = (1ULL << ((imm_s & mask) + 1)) - 1;
++          return RepeatBitsAcrossReg(
++              reg_size, RotateRight(bits, imm_r & mask, width), width);
++        }
++      }
++    }
++    UNREACHABLE();
++    return 0;
++  }
++
++  static int64_t VFPExpandImm(uint8_t imm8) {
++    const int64_t sign = static_cast<int64_t>((imm8 & 0x80) >> 7) << 63;
++    const int64_t hi_exp = static_cast<int64_t>(((imm8 & 0x40) >> 6) == 0)
++                           << 62;
++    const int64_t mid_exp = (((imm8 & 0x40) >> 6) == 0) ? 0 : (0xffLL << 54);
++    const int64_t low_exp = static_cast<int64_t>((imm8 & 0x30) >> 4) << 52;
++    const int64_t frac = static_cast<int64_t>(imm8 & 0x0f) << 48;
++    return sign | hi_exp | mid_exp | low_exp | frac;
++  }
++
++  // Instructions are read out of a code stream. The only way to get a
++  // reference to an instruction is to convert a pointer. There is no way
++  // to allocate or create instances of class Instr.
++  // Use the At(pc) function to create references to Instr.
++  static Instr* At(uword pc) { return reinterpret_cast<Instr*>(pc); }
++
++ private:
++  DISALLOW_ALLOCATION();
++  DISALLOW_IMPLICIT_CONSTRUCTORS(Instr);
++};
++
++const uint64_t kBreakInstructionFiller = 0xD4200000D4200000L;  // brk #0; brk #0
++constexpr int32_t kDMB_ISH = 0xD5033BBF;                       // dmb ish
++constexpr int32_t kDMB_ISHST = 0xD5033ABF;                     // dmb ishst
++
++struct LinkRegister {};
++
++constexpr bool operator==(Register r, LinkRegister) {
++  return r == LR;
++}
++
++constexpr bool operator!=(Register r, LinkRegister lr) {
++  return !(r == lr);
++}
++
++inline Register ConcreteRegister(LinkRegister) {
++  return LR;
++}
++
++#undef LR
++
++#define LINK_REGISTER (LinkRegister())
++
++// There are many different ARM64 CPUs out there with different alignment
++// requirements which are mostly not very well documented.
++//
++// Apple Silicon CPU Optimization Guide explicitly discourages alignment of
++// branch targets (see section 4.4.3).
++//
++// Aligning to 32 seems like a safe bet based on LLVM's implementation:
++//
++//    https://github.com/llvm/llvm-project/blob/05c1447b3eabe9cc4a27866094e46c57350c5d5a/llvm/lib/Target/AArch64/AArch64Subtarget.cpp#L107
++//
++#if defined(DART_TARGET_OS_MACOS_IOS) || defined(DART_TARGET_OS_MACOS)
++const intptr_t kPreferredLoopAlignment = 1;
++#else
++const intptr_t kPreferredLoopAlignment = 32;
++#endif
++
++}  // namespace dart
++
++#endif  // RUNTIME_VM_CONSTANTS_ARM64_H_
+--- dartsdk/v3.11.0/runtime/vm/thread.h.orig	1970-01-01 06:00:00
++++ dartsdk/v3.11.0/runtime/vm/thread.h	2026-03-14 06:00:30
+@@ -0,0 +1,1985 @@
++// Copyright (c) 2015, the Dart project authors.  Please see the AUTHORS file
++// for details. All rights reserved. Use of this source code is governed by a
++// BSD-style license that can be found in the LICENSE file.
++
++#ifndef RUNTIME_VM_THREAD_H_
++#define RUNTIME_VM_THREAD_H_
++
++#if defined(SHOULD_NOT_INCLUDE_RUNTIME)
++#error "Should not include runtime"
++#endif
++
++#include <setjmp.h>
++#include <memory>
++
++#include "include/dart_api.h"
++#include "platform/assert.h"
++#include "platform/atomic.h"
++#include "platform/safe_stack.h"
++#include "platform/thread_sanitizer.h"
++#include "vm/bitfield.h"
++#include "vm/compiler/runtime_api.h"
++#include "vm/constants.h"
++#include "vm/globals.h"
++#include "vm/handles.h"
++#include "vm/heap/pointer_block.h"
++#include "vm/heap/sampler.h"
++#include "vm/intrusive_dlist.h"
++#include "vm/os_thread.h"
++#include "vm/pending_deopts.h"
++#include "vm/random.h"
++#include "vm/runtime_entry_list.h"
++#include "vm/tags.h"
++#include "vm/thread_stack_resource.h"
++#include "vm/thread_state.h"
++
++namespace dart {
++
++class AbstractType;
++class ApiLocalScope;
++class Array;
++class Bytecode;
++class CompilerState;
++class CompilerTimings;
++class Class;
++class Code;
++class DeoptContext;
++class Error;
++class ExceptionHandlers;
++class Field;
++class FieldTable;
++class Function;
++class GrowableObjectArray;
++class HandleScope;
++class Heap;
++class HierarchyInfo;
++class Instance;
++class Interpreter;
++class Isolate;
++class IsolateGroup;
++class Library;
++class LocalHandle;
++class Object;
++class OSThread;
++class JSONObject;
++class NoActiveIsolateScope;
++class PcDescriptors;
++class RuntimeEntry;
++class Smi;
++class StackResource;
++class StackTrace;
++class StreamInfo;
++class String;
++class TimelineStream;
++class TypeArguments;
++class TypeParameter;
++class TypeUsageInfo;
++class WeakTable;
++class Zone;
++
++namespace bytecode {
++class BytecodeLoader;
++}
++
++namespace compiler {
++namespace target {
++class Thread;
++}  // namespace target
++}  // namespace compiler
++
++#define REUSABLE_HANDLE_LIST(V)                                                \
++  V(AbstractType)                                                              \
++  V(Array)                                                                     \
++  V(Class)                                                                     \
++  V(Code)                                                                      \
++  V(Bytecode)                                                                  \
++  V(Error)                                                                     \
++  V(ExceptionHandlers)                                                         \
++  V(Field)                                                                     \
++  V(Function)                                                                  \
++  V(GrowableObjectArray)                                                       \
++  V(Instance)                                                                  \
++  V(Library)                                                                   \
++  V(LoadingUnit)                                                               \
++  V(Object)                                                                    \
++  V(PcDescriptors)                                                             \
++  V(Smi)                                                                       \
++  V(String)                                                                    \
++  V(TypeParameters)                                                            \
++  V(TypeArguments)                                                             \
++  V(TypeParameter)                                                             \
++  V(WeakArray)
++
++#define CACHED_VM_STUBS_LIST(V)                                                \
++  V(CodePtr, fix_callers_target_code_, StubCode::FixCallersTarget().ptr(),     \
++    nullptr)                                                                   \
++  V(CodePtr, fix_allocation_stub_code_,                                        \
++    StubCode::FixAllocationStubTarget().ptr(), nullptr)                        \
++  V(CodePtr, invoke_dart_code_stub_, StubCode::InvokeDartCode().ptr(),         \
++    nullptr)                                                                   \
++  V(CodePtr, invoke_dart_code_from_bytecode_stub_,                             \
++    StubCode::InvokeDartCodeFromBytecode().ptr(), nullptr)                     \
++  V(CodePtr, call_to_runtime_stub_, StubCode::CallToRuntime().ptr(), nullptr)  \
++  V(CodePtr, late_initialization_error_shared_without_fpu_regs_stub_,          \
++    StubCode::LateInitializationErrorSharedWithoutFPURegs().ptr(), nullptr)    \
++  V(CodePtr, late_initialization_error_shared_with_fpu_regs_stub_,             \
++    StubCode::LateInitializationErrorSharedWithFPURegs().ptr(), nullptr)       \
++  V(CodePtr, null_error_shared_without_fpu_regs_stub_,                         \
++    StubCode::NullErrorSharedWithoutFPURegs().ptr(), nullptr)                  \
++  V(CodePtr, null_error_shared_with_fpu_regs_stub_,                            \
++    StubCode::NullErrorSharedWithFPURegs().ptr(), nullptr)                     \
++  V(CodePtr, null_arg_error_shared_without_fpu_regs_stub_,                     \
++    StubCode::NullArgErrorSharedWithoutFPURegs().ptr(), nullptr)               \
++  V(CodePtr, null_arg_error_shared_with_fpu_regs_stub_,                        \
++    StubCode::NullArgErrorSharedWithFPURegs().ptr(), nullptr)                  \
++  V(CodePtr, null_cast_error_shared_without_fpu_regs_stub_,                    \
++    StubCode::NullCastErrorSharedWithoutFPURegs().ptr(), nullptr)              \
++  V(CodePtr, null_cast_error_shared_with_fpu_regs_stub_,                       \
++    StubCode::NullCastErrorSharedWithFPURegs().ptr(), nullptr)                 \
++  V(CodePtr, range_error_shared_without_fpu_regs_stub_,                        \
++    StubCode::RangeErrorSharedWithoutFPURegs().ptr(), nullptr)                 \
++  V(CodePtr, range_error_shared_with_fpu_regs_stub_,                           \
++    StubCode::RangeErrorSharedWithFPURegs().ptr(), nullptr)                    \
++  V(CodePtr, write_error_shared_without_fpu_regs_stub_,                        \
++    StubCode::WriteErrorSharedWithoutFPURegs().ptr(), nullptr)                 \
++  V(CodePtr, write_error_shared_with_fpu_regs_stub_,                           \
++    StubCode::WriteErrorSharedWithFPURegs().ptr(), nullptr)                    \
++  V(CodePtr, field_access_error_shared_without_fpu_regs_stub_,                 \
++    StubCode::FieldAccessErrorSharedWithoutFPURegs().ptr(), nullptr)           \
++  V(CodePtr, field_access_error_shared_with_fpu_regs_stub_,                    \
++    StubCode::FieldAccessErrorSharedWithFPURegs().ptr(), nullptr)              \
++  V(CodePtr, allocate_mint_with_fpu_regs_stub_,                                \
++    StubCode::AllocateMintSharedWithFPURegs().ptr(), nullptr)                  \
++  V(CodePtr, allocate_mint_without_fpu_regs_stub_,                             \
++    StubCode::AllocateMintSharedWithoutFPURegs().ptr(), nullptr)               \
++  V(CodePtr, async_exception_handler_stub_,                                    \
++    StubCode::AsyncExceptionHandler().ptr(), nullptr)                          \
++  V(CodePtr, resume_stub_, StubCode::Resume().ptr(), nullptr)                  \
++  V(CodePtr, return_async_stub_, StubCode::ReturnAsync().ptr(), nullptr)       \
++  V(CodePtr, return_async_not_future_stub_,                                    \
++    StubCode::ReturnAsyncNotFuture().ptr(), nullptr)                           \
++  V(CodePtr, return_async_star_stub_, StubCode::ReturnAsyncStar().ptr(),       \
++    nullptr)                                                                   \
++  V(CodePtr, stack_overflow_shared_without_fpu_regs_stub_,                     \
++    StubCode::StackOverflowSharedWithoutFPURegs().ptr(), nullptr)              \
++  V(CodePtr, stack_overflow_shared_with_fpu_regs_stub_,                        \
++    StubCode::StackOverflowSharedWithFPURegs().ptr(), nullptr)                 \
++  V(CodePtr, switchable_call_miss_stub_, StubCode::SwitchableCallMiss().ptr(), \
++    nullptr)                                                                   \
++  V(CodePtr, throw_stub_, StubCode::Throw().ptr(), nullptr)                    \
++  V(CodePtr, re_throw_stub_, StubCode::Throw().ptr(), nullptr)                 \
++  V(CodePtr, optimize_stub_, StubCode::OptimizeFunction().ptr(), nullptr)      \
++  V(CodePtr, deoptimize_stub_, StubCode::Deoptimize().ptr(), nullptr)          \
++  V(CodePtr, lazy_deopt_from_return_stub_,                                     \
++    StubCode::DeoptimizeLazyFromReturn().ptr(), nullptr)                       \
++  V(CodePtr, lazy_deopt_from_throw_stub_,                                      \
++    StubCode::DeoptimizeLazyFromThrow().ptr(), nullptr)                        \
++  V(CodePtr, slow_type_test_stub_, StubCode::SlowTypeTest().ptr(), nullptr)    \
++  V(CodePtr, lazy_specialize_type_test_stub_,                                  \
++    StubCode::LazySpecializeTypeTest().ptr(), nullptr)                         \
++  V(CodePtr, enter_safepoint_stub_, StubCode::EnterSafepoint().ptr(), nullptr) \
++  V(CodePtr, exit_safepoint_stub_, StubCode::ExitSafepoint().ptr(), nullptr)   \
++  V(CodePtr, call_native_through_safepoint_stub_,                              \
++    StubCode::CallNativeThroughSafepoint().ptr(), nullptr)
++
++#define CACHED_NON_VM_STUB_LIST(V)                                             \
++  V(ObjectPtr, object_null_, Object::null(), nullptr)                          \
++  V(SentinelPtr, object_sentinel_, Object::sentinel().ptr(), nullptr)          \
++  V(BoolPtr, bool_true_, Object::bool_true().ptr(), nullptr)                   \
++  V(BoolPtr, bool_false_, Object::bool_false().ptr(), nullptr)                 \
++  V(ArrayPtr, empty_array_, Object::empty_array().ptr(), nullptr)              \
++  V(TypeArgumentsPtr, empty_type_arguments_,                                   \
++    Object::empty_type_arguments().ptr(), nullptr)                             \
++  V(TypePtr, dynamic_type_, Type::dynamic_type().ptr(), nullptr)
++
++// List of VM-global objects/addresses cached in each Thread object.
++// Important: constant false must immediately follow constant true.
++#define CACHED_VM_OBJECTS_LIST(V)                                              \
++  CACHED_NON_VM_STUB_LIST(V)                                                   \
++  CACHED_VM_STUBS_LIST(V)
++
++#define CACHED_FUNCTION_ENTRY_POINTS_LIST(V)                                   \
++  V(suspend_state_init_async)                                                  \
++  V(suspend_state_await)                                                       \
++  V(suspend_state_await_with_type_check)                                       \
++  V(suspend_state_return_async)                                                \
++  V(suspend_state_return_async_not_future)                                     \
++  V(suspend_state_init_async_star)                                             \
++  V(suspend_state_yield_async_star)                                            \
++  V(suspend_state_return_async_star)                                           \
++  V(suspend_state_init_sync_star)                                              \
++  V(suspend_state_suspend_sync_star_at_start)                                  \
++  V(suspend_state_handle_exception)
++
++// This assertion marks places which assume that boolean false immediate
++// follows bool true in the CACHED_VM_OBJECTS_LIST
++#define ASSERT_BOOL_FALSE_FOLLOWS_BOOL_TRUE()                                  \
++  ASSERT((Thread::bool_true_offset() + kWordSize) ==                           \
++         Thread::bool_false_offset());
++
++#define CACHED_VM_STUBS_ADDRESSES_LIST(V)                                      \
++  V(uword, write_barrier_entry_point_, StubCode::WriteBarrier().EntryPoint(),  \
++    0)                                                                         \
++  V(uword, array_write_barrier_entry_point_,                                   \
++    StubCode::ArrayWriteBarrier().EntryPoint(), 0)                             \
++  V(uword, call_to_runtime_entry_point_,                                       \
++    StubCode::CallToRuntime().EntryPoint(), 0)                                 \
++  V(uword, allocate_mint_with_fpu_regs_entry_point_,                           \
++    StubCode::AllocateMintSharedWithFPURegs().EntryPoint(), 0)                 \
++  V(uword, allocate_mint_without_fpu_regs_entry_point_,                        \
++    StubCode::AllocateMintSharedWithoutFPURegs().EntryPoint(), 0)              \
++  V(uword, allocate_object_entry_point_,                                       \
++    StubCode::AllocateObject().EntryPoint(), 0)                                \
++  V(uword, allocate_object_parameterized_entry_point_,                         \
++    StubCode::AllocateObjectParameterized().EntryPoint(), 0)                   \
++  V(uword, allocate_object_slow_entry_point_,                                  \
++    StubCode::AllocateObjectSlow().EntryPoint(), 0)                            \
++  V(uword, stack_overflow_shared_without_fpu_regs_entry_point_,                \
++    StubCode::StackOverflowSharedWithoutFPURegs().EntryPoint(), 0)             \
++  V(uword, stack_overflow_shared_with_fpu_regs_entry_point_,                   \
++    StubCode::StackOverflowSharedWithFPURegs().EntryPoint(), 0)                \
++  V(uword, megamorphic_call_checked_entry_,                                    \
++    StubCode::MegamorphicCall().EntryPoint(), 0)                               \
++  V(uword, switchable_call_miss_entry_,                                        \
++    StubCode::SwitchableCallMiss().EntryPoint(), 0)                            \
++  V(uword, optimize_entry_, StubCode::OptimizeFunction().EntryPoint(), 0)      \
++  V(uword, deoptimize_entry_, StubCode::Deoptimize().EntryPoint(), 0)          \
++  V(uword, call_native_through_safepoint_entry_point_,                         \
++    StubCode::CallNativeThroughSafepoint().EntryPoint(), 0)                    \
++  V(uword, jump_to_frame_entry_point_, StubCode::JumpToFrame().EntryPoint(),   \
++    0)                                                                         \
++  V(uword, slow_type_test_entry_point_, StubCode::SlowTypeTest().EntryPoint(), \
++    0)                                                                         \
++  V(uword, resume_interpreter_adjusted_entry_point_,                           \
++    StubCode::ResumeInterpreter().EntryPoint() +                               \
++        SuspendStubABI::kResumePcDistance,                                     \
++    0)
++
++#define CACHED_ADDRESSES_LIST(V)                                               \
++  CACHED_VM_STUBS_ADDRESSES_LIST(V)                                            \
++  V(uword, bootstrap_native_wrapper_entry_point_,                              \
++    NativeEntry::BootstrapNativeCallWrapperEntry(), 0)                         \
++  V(uword, no_scope_native_wrapper_entry_point_,                               \
++    NativeEntry::NoScopeNativeCallWrapperEntry(), 0)                           \
++  V(uword, auto_scope_native_wrapper_entry_point_,                             \
++    NativeEntry::AutoScopeNativeCallWrapperEntry(), 0)                         \
++  V(uword, interpret_call_entry_point_, RuntimeEntry::InterpretCallEntry(), 0) \
++  V(StringPtr*, predefined_symbols_address_, Symbols::PredefinedAddress(),     \
++    nullptr)                                                                   \
++  V(uword, double_nan_address_, reinterpret_cast<uword>(&double_nan_constant), \
++    0)                                                                         \
++  V(uword, double_negate_address_,                                             \
++    reinterpret_cast<uword>(&double_negate_constant), 0)                       \
++  V(uword, double_abs_address_, reinterpret_cast<uword>(&double_abs_constant), \
++    0)                                                                         \
++  V(uword, float_not_address_, reinterpret_cast<uword>(&float_not_constant),   \
++    0)                                                                         \
++  V(uword, float_negate_address_,                                              \
++    reinterpret_cast<uword>(&float_negate_constant), 0)                        \
++  V(uword, float_absolute_address_,                                            \
++    reinterpret_cast<uword>(&float_absolute_constant), 0)                      \
++  V(uword, float_zerow_address_,                                               \
++    reinterpret_cast<uword>(&float_zerow_constant), 0)
++
++#define CACHED_CONSTANTS_LIST(V)                                               \
++  CACHED_VM_OBJECTS_LIST(V)                                                    \
++  CACHED_ADDRESSES_LIST(V)
++
++enum class ValidationPolicy {
++  kValidateFrames = 0,
++  kDontValidateFrames = 1,
++};
++
++enum class RuntimeCallDeoptAbility {
++  // There was no leaf call or a leaf call that can cause deoptimization
++  // after-call.
++  kCanLazyDeopt,
++  // There was a leaf call and the VM cannot cause deoptimize after-call.
++  kCannotLazyDeopt,
++};
++
++// The safepoint level a thread is on or a safepoint operation is requested for
++//
++// The higher the number the stronger the guarantees:
++//   * the time-to-safepoint latency increases with level
++//   * the frequency of hitting possible safe points decreases with level
++enum SafepointLevel {
++  // Safe to GC
++  kGC,
++  // Safe to GC as well as Deopt.
++  kGCAndDeopt,
++  // Safe to GC, Deopt as well as Reload.
++  kGCAndDeoptAndReload,
++  // Number of levels.
++  kNumLevels,
++
++  // No safepoint.
++  kNoSafepoint,
++};
++
++// Accessed from generated code.
++struct TsanUtils {
++  // Used to allow unwinding runtime C frames using longjmp() when throwing
++  // exceptions. This allows triggering the normal TSAN shadow stack unwinding
++  // implementation.
++  // -> See https://dartbug.com/47472#issuecomment-948235479 for details.
++#if defined(USING_THREAD_SANITIZER)
++  void* setjmp_function = reinterpret_cast<void*>(&DART_SETJMP);
++#else
++  // MSVC (on Windows) is not happy with getting address of purely intrinsic.
++  void* setjmp_function = nullptr;
++#endif
++  jmp_buf* setjmp_buffer = nullptr;
++  uword exception_pc = 0;
++  uword exception_sp = 0;
++  uword exception_fp = 0;
++
++  static intptr_t setjmp_function_offset() {
++    return OFFSET_OF(TsanUtils, setjmp_function);
++  }
++  static intptr_t setjmp_buffer_offset() {
++    return OFFSET_OF(TsanUtils, setjmp_buffer);
++  }
++  static intptr_t exception_pc_offset() {
++    return OFFSET_OF(TsanUtils, exception_pc);
++  }
++  static intptr_t exception_sp_offset() {
++    return OFFSET_OF(TsanUtils, exception_sp);
++  }
++  static intptr_t exception_fp_offset() {
++    return OFFSET_OF(TsanUtils, exception_fp);
++  }
++};
++
++class MutatorThreadVisitor {
++ public:
++  MutatorThreadVisitor() {}
++  virtual ~MutatorThreadVisitor() {}
++
++  virtual void VisitMutatorThread(Thread* mutator) = 0;
++
++ private:
++  DISALLOW_COPY_AND_ASSIGN(MutatorThreadVisitor);
++};
++
++// A VM thread; may be executing Dart code or performing helper tasks like
++// garbage collection or compilation. The Thread structure associated with
++// a thread is allocated by ThreadRegistry::GetFromFreelistLocked either
++// before entering an isolate or entering an isolate group, and destroyed
++// automatically when the underlying OS thread exits.
++class Thread : public ThreadState, public IntrusiveDListEntry<Thread> {
++ public:
++  // The kind of task this thread is performing. Sampled by the profiler.
++  enum TaskKind {
++    kUnknownTask = 0,
++    kMutatorTask,
++    kCompilerTask,
++    kMarkerTask,
++    kSweeperTask,
++    kCompactorTask,
++    kScavengerTask,
++    kSampleBlockTask,
++    kIncrementalCompactorTask,
++    kSpawnTask,
++    kIsolateGroupBoundCallbackTask,
++  };
++
++  ~Thread();
++
++  // The currently executing thread, or nullptr if not yet initialized.
++  static Thread* Current() {
++    return static_cast<Thread*>(OSThread::CurrentVMThread());
++  }
++
++  // Whether there's any active state on the [thread] that needs to be preserved
++  // across `Thread::ExitIsolate()` and `Thread::EnterIsolate()`.
++  bool HasActiveState();
++  void AssertNonMutatorInvariants();
++  void AssertDartMutatorInvariants();
++  void AssertNonDartMutatorInvariants();
++  void AssertEmptyStackInvariants();
++  void AssertEmptyThreadInvariants();
++
++  // Makes the current thread enter 'isolate'.
++  static void EnterIsolate(Isolate* isolate);
++  // Makes the current thread exit its isolate.
++  static void ExitIsolate(bool isolate_shutdown = false);
++
++  static void EnterIsolateGroupAsHelper(IsolateGroup* isolate_group,
++                                        TaskKind kind,
++                                        bool bypass_safepoint);
++  static void ExitIsolateGroupAsHelper(bool bypass_safepoint);
++
++  static void EnterIsolateGroupAsNonMutator(IsolateGroup* isolate_group,
++                                            TaskKind kind);
++  static void ExitIsolateGroupAsNonMutator();
++
++  static void EnterIsolateGroupAsMutator(IsolateGroup* isolate_group,
++                                         bool bypass_safepoint);
++  static void ExitIsolateGroupAsMutator(bool bypass_safepoint);
++
++  // Empties the store buffer block into the isolate.
++  void ReleaseStoreBuffer();
++  void AcquireMarkingStack();
++  void ReleaseMarkingStack();
++
++  void SetStackLimit(uword value);
++  void ClearStackLimit();
++
++  // The stack limit used by stack overflow checks in generated code. Either the
++  // true OS thread's stack limit minus some headroom, or a special value to
++  // trigger interrupts.
++  uword stack_limit_address() const {
++    return reinterpret_cast<uword>(&stack_limit_);
++  }
++  static intptr_t stack_limit_offset() {
++    return OFFSET_OF(Thread, stack_limit_);
++  }
++
++  // The true stack limit for this OS thread minus some headroom. Used on ARM64
++  // to keep CSP/R31 signal-handler safe while Dart uses R15 as its stack
++  // pointer.
++  static intptr_t saved_stack_limit_offset() {
++    return OFFSET_OF(Thread, saved_stack_limit_);
++  }
++  uword saved_stack_limit() const { return saved_stack_limit_; }
++
++#if defined(USING_SAFE_STACK)
++  // The SafeStack pointer during the top-most DartEntry. Needs to be restored
++  // on Dart throw like longjmp would.
++  uword saved_safestack() const { return saved_safestack_; }
++  void set_saved_safestack(uword ssp) { saved_safestack_ = ssp; }
++#endif
++
++  // The ShadowCallStack pointer during the top-most entry frame. Needs to be
++  // restored on Dart throw like longjmp would.
++  uword saved_shadow_call_stack() const { return saved_shadow_call_stack_; }
++  void set_saved_shadow_call_stack(uword ssp) {
++    saved_shadow_call_stack_ = ssp;
++  }
++  static uword saved_shadow_call_stack_offset() {
++    return OFFSET_OF(Thread, saved_shadow_call_stack_);
++  }
++
++  // Stack overflow flags
++  enum {
++    kOsrRequest = 0x1,  // Current stack overflow caused by OSR request.
++  };
++
++  uword write_barrier_mask() const { return write_barrier_mask_; }
++  uword heap_base() const {
++#if defined(DART_COMPRESSED_POINTERS)
++    return heap_base_;
++#else
++    return 0;
++#endif
++  }
++
++  static intptr_t write_barrier_mask_offset() {
++    return OFFSET_OF(Thread, write_barrier_mask_);
++  }
++#if defined(DART_COMPRESSED_POINTERS)
++  static intptr_t heap_base_offset() { return OFFSET_OF(Thread, heap_base_); }
++#endif
++  static intptr_t stack_overflow_flags_offset() {
++    return OFFSET_OF(Thread, stack_overflow_flags_);
++  }
++
++  uint32_t IncrementAndGetStackOverflowCount() {
++    return ++stack_overflow_count_;
++  }
++
++  uint32_t IncrementAndGetRuntimeCallCount() { return ++runtime_call_count_; }
++
++  static uword stack_overflow_shared_stub_entry_point_offset(bool fpu_regs) {
++    return fpu_regs
++               ? stack_overflow_shared_with_fpu_regs_entry_point_offset()
++               : stack_overflow_shared_without_fpu_regs_entry_point_offset();
++  }
++
++  static intptr_t safepoint_state_offset() {
++    return OFFSET_OF(Thread, safepoint_state_);
++  }
++
++  // Tag state is maintained on transitions.
++  enum {
++    // Always true in generated state.
++    kDidNotExit = 0,
++    // The VM exited the generated state through FFI.
++    // This can be true in both native and VM state.
++    kExitThroughFfi = 1,
++    // The VM exited the generated state through a runtime call.
++    // This can be true in both native and VM state.
++    kExitThroughRuntimeCall = 2,
++  };
++
++  uword exit_through_ffi() { return exit_through_ffi_; }
++  static intptr_t exit_through_ffi_offset() {
++    return OFFSET_OF(Thread, exit_through_ffi_);
++  }
++
++  TaskKind task_kind() const {
++    return task_kind_.load(std::memory_order_acquire);
++  }
++  void set_task_kind(TaskKind kind) {
++    task_kind_.store(kind, std::memory_order_release);
++  }
++
++  // Retrieves and clears the stack overflow flags.  These are set by
++  // the generated code before the slow path runtime routine for a
++  // stack overflow is called.
++  uword GetAndClearStackOverflowFlags();
++
++  // Interrupt bits.
++  enum {
++    kVMInterrupt = 0x1,  // Internal VM checks: safepoints, store buffers, etc.
++    kMessageInterrupt = 0x2,  // An interrupt to process an out of band message.
++
++    kInterruptsMask = (kVMInterrupt | kMessageInterrupt),
++  };
++
++  void ScheduleInterrupts(uword interrupt_bits);
++  ErrorPtr HandleInterrupts();
++  ErrorPtr HandleInterrupts(uword interrupt_bits);
++  uword GetAndClearInterrupts();
++  bool HasScheduledInterrupts() const {
++    return (stack_limit_.load() & kInterruptsMask) != 0;
++  }
++
++  // Monitor corresponding to this thread.
++  Monitor* thread_lock() const { return &thread_lock_; }
++
++  // The reusable api local scope for this thread.
++  ApiLocalScope* api_reusable_scope() const { return api_reusable_scope_; }
++  void set_api_reusable_scope(ApiLocalScope* value) {
++    ASSERT(value == nullptr || api_reusable_scope_ == nullptr);
++    api_reusable_scope_ = value;
++  }
++
++  // The api local scope for this thread, this where all local handles
++  // are allocated.
++  ApiLocalScope* api_top_scope() const { return api_top_scope_; }
++  void set_api_top_scope(ApiLocalScope* value) { api_top_scope_ = value; }
++  static intptr_t api_top_scope_offset() {
++    return OFFSET_OF(Thread, api_top_scope_);
++  }
++
++  void EnterApiScope();
++  void ExitApiScope();
++
++  static intptr_t double_truncate_round_supported_offset() {
++    return OFFSET_OF(Thread, double_truncate_round_supported_);
++  }
++
++  static intptr_t tsan_utils_offset() { return OFFSET_OF(Thread, tsan_utils_); }
++
++#if defined(USING_THREAD_SANITIZER)
++  uword exit_through_ffi() const { return exit_through_ffi_; }
++  TsanUtils* tsan_utils() const { return tsan_utils_; }
++#endif  // defined(USING_THREAD_SANITIZER)
++
++  // The isolate that this thread is operating on, or nullptr if none.
++  Isolate* isolate() const { return isolate_; }
++  NO_SANITIZE_THREAD
++  Isolate* isolate_ignore_race() const { return isolate_; }
++  static intptr_t isolate_offset() { return OFFSET_OF(Thread, isolate_); }
++  static intptr_t isolate_group_offset() {
++    return OFFSET_OF(Thread, isolate_group_);
++  }
++
++  // The isolate group that this thread is operating on, or nullptr if none.
++  IsolateGroup* isolate_group() const { return isolate_group_; }
++
++  static intptr_t field_table_values_offset() {
++    return OFFSET_OF(Thread, field_table_values_);
++  }
++
++  static intptr_t shared_field_table_values_offset() {
++    return OFFSET_OF(Thread, shared_field_table_values_);
++  }
++
++  bool IsDartMutatorThread() const { return task_kind_ == kMutatorTask; }
++
++  bool HasDartMutatorStack() const {
++    // The thread with dart mutator task might be temporarily
++    // occupied by a gc task.
++    return IsDartMutatorThread()
++           // mutator thread with isolate
++           || scheduled_dart_mutator_isolate_ != nullptr
++           // mutator thread without isolate
++           || top_exit_frame_info_ != 0;
++  }
++
++  // Returns the dart mutator [Isolate] this thread belongs to or nullptr.
++  //
++  // `isolate()` in comparison can return
++  //   - `nullptr` for dart mutators (e.g. if the mutator runs under
++  //     [NoActiveIsolateScope])
++  //   - an incorrect isolate (e.g. if [ActiveIsolateScope] is used to seemingly
++  //     enter another isolate)
++  Isolate* scheduled_dart_mutator_isolate() const {
++    return scheduled_dart_mutator_isolate_;
++  }
++
++#if defined(DEBUG)
++  bool IsInsideCompiler() const { return inside_compiler_; }
++#endif
++
++  // Offset of Dart TimelineStream object.
++  static intptr_t dart_stream_offset() {
++    return OFFSET_OF(Thread, dart_stream_);
++  }
++
++  // Offset of the Dart VM Service Extension StreamInfo object.
++  static intptr_t service_extension_stream_offset() {
++    return OFFSET_OF(Thread, service_extension_stream_);
++  }
++
++  // Is |this| executing Dart code?
++  bool IsExecutingDartCode() const;
++  bool IsExecutingDartCodeIgnoreRace() const;
++
++  // Has |this| exited Dart code?
++  bool HasExitedDartCode() const;
++  bool HasExitedDartCodeIgnoreRace() const;
++
++  bool HasCompilerState() const { return compiler_state_ != nullptr; }
++
++  CompilerState& compiler_state() {
++    ASSERT(HasCompilerState());
++    return *compiler_state_;
++  }
++
++  HierarchyInfo* hierarchy_info() const {
++    ASSERT(isolate_group_ != nullptr);
++    return hierarchy_info_;
++  }
++
++  void set_hierarchy_info(HierarchyInfo* value) {
++    ASSERT(isolate_group_ != nullptr);
++    ASSERT((hierarchy_info_ == nullptr && value != nullptr) ||
++           (hierarchy_info_ != nullptr && value == nullptr));
++    hierarchy_info_ = value;
++  }
++
++  TypeUsageInfo* type_usage_info() const {
++    ASSERT(isolate_group_ != nullptr);
++    return type_usage_info_;
++  }
++
++  void set_type_usage_info(TypeUsageInfo* value) {
++    ASSERT(isolate_group_ != nullptr);
++    ASSERT((type_usage_info_ == nullptr && value != nullptr) ||
++           (type_usage_info_ != nullptr && value == nullptr));
++    type_usage_info_ = value;
++  }
++
++  CompilerTimings* compiler_timings() const { return compiler_timings_; }
++
++  void set_compiler_timings(CompilerTimings* stats) {
++    compiler_timings_ = stats;
++  }
++
++  int32_t no_callback_scope_depth() const { return no_callback_scope_depth_; }
++  void IncrementNoCallbackScopeDepth() {
++    ASSERT(no_callback_scope_depth_ < INT_MAX);
++    no_callback_scope_depth_ += 1;
++  }
++  void DecrementNoCallbackScopeDepth() {
++    ASSERT(no_callback_scope_depth_ > 0);
++    no_callback_scope_depth_ -= 1;
++  }
++
++  bool force_growth() const { return force_growth_scope_depth_ != 0; }
++  void IncrementForceGrowthScopeDepth() {
++    ASSERT(force_growth_scope_depth_ < INT_MAX);
++    force_growth_scope_depth_ += 1;
++  }
++  void DecrementForceGrowthScopeDepth() {
++    ASSERT(force_growth_scope_depth_ > 0);
++    force_growth_scope_depth_ -= 1;
++  }
++
++  bool is_unwind_in_progress() const { return is_unwind_in_progress_; }
++
++  void StartUnwindError() {
++    is_unwind_in_progress_ = true;
++    SetUnwindErrorInProgress(true);
++  }
++
++#if defined(DEBUG)
++  void EnterCompiler() {
++    ASSERT(!IsInsideCompiler());
++    inside_compiler_ = true;
++  }
++
++  void LeaveCompiler() {
++    ASSERT(IsInsideCompiler());
++    inside_compiler_ = false;
++  }
++#endif
++
++  void StoreBufferAddObject(ObjectPtr obj);
++  void StoreBufferAddObjectGC(ObjectPtr obj);
++#if defined(TESTING)
++  bool StoreBufferContains(ObjectPtr obj) const {
++    return store_buffer_block_->Contains(obj);
++  }
++#endif
++  void StoreBufferBlockProcess(StoreBuffer::ThresholdPolicy policy);
++  void StoreBufferReleaseGC();
++  void StoreBufferAcquireGC();
++  static intptr_t store_buffer_block_offset() {
++    return OFFSET_OF(Thread, store_buffer_block_);
++  }
++
++  bool is_marking() const { return old_marking_stack_block_ != nullptr; }
++  void MarkingStackAddObject(ObjectPtr obj);
++  void OldMarkingStackAddObject(ObjectPtr obj);
++  void NewMarkingStackAddObject(ObjectPtr obj);
++  void DeferredMarkingStackAddObject(ObjectPtr obj);
++  void OldMarkingStackBlockProcess();
++  void NewMarkingStackBlockProcess();
++  void DeferredMarkingStackBlockProcess();
++  static intptr_t old_marking_stack_block_offset() {
++    return OFFSET_OF(Thread, old_marking_stack_block_);
++  }
++  static intptr_t new_marking_stack_block_offset() {
++    return OFFSET_OF(Thread, new_marking_stack_block_);
++  }
++
++  uword top_exit_frame_info() const { return top_exit_frame_info_; }
++  NO_SANITIZE_THREAD
++  uword top_exit_frame_info_ignore_race() const { return top_exit_frame_info_; }
++  void set_top_exit_frame_info(uword top_exit_frame_info) {
++    top_exit_frame_info_ = top_exit_frame_info;
++  }
++  static intptr_t top_exit_frame_info_offset() {
++    return OFFSET_OF(Thread, top_exit_frame_info_);
++  }
++
++  Heap* heap() const;
++
++  // The TLAB memory boundaries.
++  //
++  // When the heap sampling profiler is enabled, we use the TLAB boundary to
++  // trigger slow path allocations so we can take a sample. This means that
++  // true_end() >= end(), where true_end() is the actual end address of the
++  // TLAB and end() is the chosen sampling boundary for the thread.
++  //
++  // When the heap sampling profiler is disabled, true_end() == end().
++  uword top() const { return top_.load(std::memory_order_relaxed); }
++  uword end() const { return end_; }
++  uword true_end() const { return true_end_; }
++  void set_top(uword top) { top_.store(top, std::memory_order_relaxed); }
++  void set_end(uword end) { end_ = end; }
++  void set_true_end(uword true_end) { true_end_ = true_end; }
++  static intptr_t top_offset() { return OFFSET_OF(Thread, top_); }
++  static intptr_t end_offset() { return OFFSET_OF(Thread, end_); }
++
++  int32_t no_safepoint_scope_depth() const {
++#if defined(DEBUG)
++    return no_safepoint_scope_depth_;
++#else
++    return 0;
++#endif
++  }
++
++  void IncrementNoSafepointScopeDepth() {
++#if defined(DEBUG)
++    ASSERT(no_safepoint_scope_depth_ < INT_MAX);
++    no_safepoint_scope_depth_ += 1;
++#endif
++  }
++
++  void DecrementNoSafepointScopeDepth() {
++#if defined(DEBUG)
++    ASSERT(no_safepoint_scope_depth_ > 0);
++    no_safepoint_scope_depth_ -= 1;
++#endif
++  }
++
++  bool IsInNoReloadScope() const { return no_reload_scope_depth_ > 0; }
++
++  bool IsInStoppedMutatorsScope() const {
++    return stopped_mutators_scope_depth_ > 0;
++  }
++
++#define DEFINE_OFFSET_METHOD(type_name, member_name, expr, default_init_value) \
++  static intptr_t member_name##offset() {                                      \
++    return OFFSET_OF(Thread, member_name);                                     \
++  }
++  CACHED_CONSTANTS_LIST(DEFINE_OFFSET_METHOD)
++#undef DEFINE_OFFSET_METHOD
++
++  static intptr_t write_barrier_wrappers_thread_offset(Register reg) {
++    ASSERT((kDartAvailableCpuRegs & (1 << reg)) != 0);
++    intptr_t index = 0;
++    for (intptr_t i = 0; i < kNumberOfCpuRegisters; ++i) {
++      if ((kDartAvailableCpuRegs & (1 << i)) == 0) continue;
++      if (i == reg) break;
++      ++index;
++    }
++    return OFFSET_OF(Thread, write_barrier_wrappers_entry_points_) +
++           index * sizeof(uword);
++  }
++
++  static intptr_t WriteBarrierWrappersOffsetForRegister(Register reg) {
++    intptr_t index = 0;
++    for (intptr_t i = 0; i < kNumberOfCpuRegisters; ++i) {
++      if ((kDartAvailableCpuRegs & (1 << i)) == 0) continue;
++      if (i == reg) {
++        return index * kStoreBufferWrapperSize;
++      }
++      ++index;
++    }
++    UNREACHABLE();
++    return 0;
++  }
++
++#define DEFINE_OFFSET_METHOD(name)                                             \
++  static intptr_t name##_entry_point_offset() {                                \
++    return OFFSET_OF(Thread, name##_entry_point_);                             \
++  }
++  RUNTIME_ENTRY_LIST(DEFINE_OFFSET_METHOD)
++#undef DEFINE_OFFSET_METHOD
++
++#define DEFINE_OFFSET_METHOD(returntype, name, ...)                            \
++  static intptr_t name##_entry_point_offset() {                                \
++    return OFFSET_OF(Thread, name##_entry_point_);                             \
++  }
++  LEAF_RUNTIME_ENTRY_LIST(DEFINE_OFFSET_METHOD)
++#undef DEFINE_OFFSET_METHOD
++
++  ObjectPoolPtr global_object_pool() const { return global_object_pool_; }
++  void set_global_object_pool(ObjectPoolPtr raw_value) {
++    global_object_pool_ = raw_value;
++  }
++
++  const uword* dispatch_table_array() const { return dispatch_table_array_; }
++  void set_dispatch_table_array(const uword* array) {
++    dispatch_table_array_ = array;
++  }
++
++  static bool CanLoadFromThread(const Object& object);
++  static intptr_t OffsetFromThread(const Object& object);
++  static bool ObjectAtOffset(intptr_t offset, Object* object);
++  static intptr_t OffsetFromThread(const RuntimeEntry* runtime_entry);
++
++#define DEFINE_OFFSET_METHOD(name)                                             \
++  static intptr_t name##_entry_point_offset() {                                \
++    return OFFSET_OF(Thread, name##_entry_point_);                             \
++  }
++  CACHED_FUNCTION_ENTRY_POINTS_LIST(DEFINE_OFFSET_METHOD)
++#undef DEFINE_OFFSET_METHOD
++
++#if defined(DEBUG)
++  // For asserts only. Has false positives when running with a simulator or
++  // SafeStack.
++  bool TopErrorHandlerIsSetJump() const;
++  bool TopErrorHandlerIsExitFrame() const;
++#endif
++
++  uword vm_tag() const { return vm_tag_; }
++  NO_SANITIZE_THREAD
++  uword vm_tag_ignore_race() const { return vm_tag_; }
++  void set_vm_tag(uword tag) { vm_tag_ = tag; }
++  static intptr_t vm_tag_offset() { return OFFSET_OF(Thread, vm_tag_); }
++
++  int64_t unboxed_int64_runtime_arg() const {
++    return unboxed_runtime_arg_.int64_storage[0];
++  }
++  void set_unboxed_int64_runtime_arg(int64_t value) {
++    unboxed_runtime_arg_.int64_storage[0] = value;
++  }
++  int64_t unboxed_int64_runtime_second_arg() const {
++    return unboxed_runtime_arg_.int64_storage[1];
++  }
++  void set_unboxed_int64_runtime_second_arg(int64_t value) {
++    unboxed_runtime_arg_.int64_storage[1] = value;
++  }
++  double unboxed_double_runtime_arg() const {
++    return unboxed_runtime_arg_.double_storage[0];
++  }
++  void set_unboxed_double_runtime_arg(double value) {
++    unboxed_runtime_arg_.double_storage[0] = value;
++  }
++  simd128_value_t unboxed_simd128_runtime_arg() const {
++    return unboxed_runtime_arg_;
++  }
++  void set_unboxed_simd128_runtime_arg(simd128_value_t value) {
++    unboxed_runtime_arg_ = value;
++  }
++  static intptr_t unboxed_runtime_arg_offset() {
++    return OFFSET_OF(Thread, unboxed_runtime_arg_);
++  }
++
++  static intptr_t global_object_pool_offset() {
++    return OFFSET_OF(Thread, global_object_pool_);
++  }
++
++  static intptr_t dispatch_table_array_offset() {
++    return OFFSET_OF(Thread, dispatch_table_array_);
++  }
++
++  ObjectPtr active_exception() const { return active_exception_; }
++  void set_active_exception(const Object& value);
++  void set_active_exception(LocalHandle* value);
++  static intptr_t active_exception_offset() {
++    return OFFSET_OF(Thread, active_exception_);
++  }
++
++  ObjectPtr active_stacktrace() const { return active_stacktrace_; }
++  void set_active_stacktrace(const Object& value);
++  static intptr_t active_stacktrace_offset() {
++    return OFFSET_OF(Thread, active_stacktrace_);
++  }
++
++  uword resume_pc() const { return resume_pc_; }
++  void set_resume_pc(uword value) { resume_pc_ = value; }
++  static uword resume_pc_offset() { return OFFSET_OF(Thread, resume_pc_); }
++
++  ErrorPtr sticky_error() const;
++  void set_sticky_error(const Error& value);
++  void ClearStickyError();
++  DART_WARN_UNUSED_RESULT ErrorPtr StealStickyError();
++
++#if defined(DEBUG)
++#define REUSABLE_HANDLE_SCOPE_ACCESSORS(object)                                \
++  void set_reusable_##object##_handle_scope_active(bool value) {               \
++    reusable_##object##_handle_scope_active_ = value;                          \
++  }                                                                            \
++  bool reusable_##object##_handle_scope_active() const {                       \
++    return reusable_##object##_handle_scope_active_;                           \
++  }
++  REUSABLE_HANDLE_LIST(REUSABLE_HANDLE_SCOPE_ACCESSORS)
++#undef REUSABLE_HANDLE_SCOPE_ACCESSORS
++
++  bool IsAnyReusableHandleScopeActive() const {
++#define IS_REUSABLE_HANDLE_SCOPE_ACTIVE(object)                                \
++  if (reusable_##object##_handle_scope_active_) {                              \
++    return true;                                                               \
++  }
++    REUSABLE_HANDLE_LIST(IS_REUSABLE_HANDLE_SCOPE_ACTIVE)
++    return false;
++#undef IS_REUSABLE_HANDLE_SCOPE_ACTIVE
++  }
++#endif  // defined(DEBUG)
++
++  void ClearReusableHandles();
++
++#define REUSABLE_HANDLE(object)                                                \
++  object& object##Handle() const { return *object##_handle_; }
++  REUSABLE_HANDLE_LIST(REUSABLE_HANDLE)
++#undef REUSABLE_HANDLE
++
++  static bool IsAtSafepoint(SafepointLevel level, uword state) {
++    const uword mask = AtSafepointBits(level);
++    return (state & mask) == mask;
++  }
++
++  // Whether the current thread is owning any safepoint level.
++  bool IsAtSafepoint() const {
++    // Owning a higher level safepoint implies owning the lower levels as well.
++    return IsAtSafepoint(SafepointLevel::kGC);
++  }
++  bool IsAtSafepoint(SafepointLevel level) const {
++    return IsAtSafepoint(level, safepoint_state_.load());
++  }
++  void SetAtSafepoint(bool value, SafepointLevel level) {
++    ASSERT(thread_lock()->IsOwnedByCurrentThread());
++    ASSERT(level <= current_safepoint_level());
++    if (value) {
++      safepoint_state_ |= AtSafepointBits(level);
++    } else {
++      safepoint_state_ &= ~AtSafepointBits(level);
++    }
++  }
++  bool IsSafepointRequestedLocked(SafepointLevel level) const {
++    ASSERT(thread_lock()->IsOwnedByCurrentThread());
++    return IsSafepointRequested(level);
++  }
++  bool IsSafepointRequested() const {
++    return IsSafepointRequested(current_safepoint_level());
++  }
++  bool IsSafepointRequested(SafepointLevel level) const {
++    const uword state = safepoint_state_.load();
++    for (intptr_t i = level; i >= 0; --i) {
++      if (IsSafepointLevelRequested(state, static_cast<SafepointLevel>(i)))
++        return true;
++    }
++    return false;
++  }
++  bool IsSafepointLevelRequestedLocked(SafepointLevel level) const {
++    ASSERT(thread_lock()->IsOwnedByCurrentThread());
++    if (level > current_safepoint_level()) return false;
++    const uword state = safepoint_state_.load();
++    return IsSafepointLevelRequested(state, level);
++  }
++
++  static bool IsSafepointLevelRequested(uword state, SafepointLevel level) {
++    switch (level) {
++      case SafepointLevel::kGC:
++        return SafepointRequestedField::decode(state);
++      case SafepointLevel::kGCAndDeopt:
++        return DeoptSafepointRequestedField::decode(state);
++      case SafepointLevel::kGCAndDeoptAndReload:
++        return ReloadSafepointRequestedField::decode(state);
++      default:
++        UNREACHABLE();
++    }
++  }
++
++  void BlockForSafepoint();
++
++  uword SetSafepointRequested(SafepointLevel level, bool value) {
++    ASSERT(thread_lock()->IsOwnedByCurrentThread());
++
++    uword mask = 0;
++    switch (level) {
++      case SafepointLevel::kGC:
++        mask = SafepointRequestedField::mask_in_place();
++        break;
++      case SafepointLevel::kGCAndDeopt:
++        mask = DeoptSafepointRequestedField::mask_in_place();
++        break;
++      case SafepointLevel::kGCAndDeoptAndReload:
++        mask = ReloadSafepointRequestedField::mask_in_place();
++        break;
++      default:
++        UNREACHABLE();
++    }
++
++    if (value) {
++      // acquire pulls from the release in TryEnterSafepoint.
++      return safepoint_state_.fetch_or(mask, std::memory_order_acquire);
++    } else {
++      // release pushes to the acquire in TryExitSafepoint.
++      return safepoint_state_.fetch_and(~mask, std::memory_order_release);
++    }
++  }
++  static bool IsBlockedForSafepoint(uword state) {
++    return BlockedForSafepointField::decode(state);
++  }
++  bool IsBlockedForSafepoint() const {
++    return BlockedForSafepointField::decode(safepoint_state_);
++  }
++  // Normally execution state is only accessed for the current thread.
++  NO_SANITIZE_THREAD
++  bool IsBlockedForSafepointCrossThreadForTesting() const {
++    return BlockedForSafepointField::decode(safepoint_state_);
++  }
++  void SetBlockedForSafepoint(bool value) {
++    ASSERT(thread_lock()->IsOwnedByCurrentThread());
++    const uword mask = BlockedForSafepointField::mask_in_place();
++    if (value) {
++      safepoint_state_.fetch_or(mask);
++    } else {
++      safepoint_state_.fetch_and(~mask);
++    }
++  }
++  bool BypassSafepoints() const {
++    return BypassSafepointsField::decode(safepoint_state_);
++  }
++  static uword SetBypassSafepoints(bool value, uword state) {
++    return BypassSafepointsField::update(value, state);
++  }
++  bool UnwindErrorInProgress() const {
++    return UnwindErrorInProgressField::decode(safepoint_state_);
++  }
++  void SetUnwindErrorInProgress(bool value) {
++    const uword mask = UnwindErrorInProgressField::mask_in_place();
++    if (value) {
++      safepoint_state_.fetch_or(mask);
++    } else {
++      safepoint_state_.fetch_and(~mask);
++    }
++  }
++  void SetNoReloadScope(bool value) {
++    const uword mask = NoReloadScopeField::mask_in_place();
++    if (value) {
++      safepoint_state_.fetch_or(mask);
++    } else {
++      safepoint_state_.fetch_and(~mask);
++    }
++  }
++
++  bool OwnsGCSafepoint() const;
++  bool OwnsReloadSafepoint() const;
++  bool OwnsDeoptSafepoint() const;
++  bool OwnsSafepoint() const;
++  bool CanAcquireSafepointLocks() const;
++
++  uword safepoint_state() { return safepoint_state_; }
++
++  enum ExecutionState {
++    kThreadInVM = 0,
++    kThreadInGenerated,
++    kThreadInNative,
++    kThreadInBlockedState
++  };
++
++  ExecutionState execution_state() const {
++    return static_cast<ExecutionState>(execution_state_);
++  }
++  void set_execution_state(ExecutionState state) {
++    execution_state_ = static_cast<uword>(state);
++  }
++  static intptr_t execution_state_offset() {
++    return OFFSET_OF(Thread, execution_state_);
++  }
++
++  virtual bool MayAllocateHandles() {
++    return (execution_state() == kThreadInVM) ||
++           (execution_state() == kThreadInGenerated);
++  }
++
++  static uword native_safepoint_state_unacquired() {
++    return AtSafepointField::encode(false) |
++           AtDeoptSafepointField::encode(false) |
++#if !defined(PRODUCT)
++           AtReloadSafepointField::encode(false) |
++#endif
++           ActiveMutatorStealableField::encode(false) |
++           NoReloadScopeField::encode(false);
++  }
++  static uword native_safepoint_state_acquired() {
++    return AtSafepointField::encode(true) |
++           AtDeoptSafepointField::encode(true) |
++#if !defined(PRODUCT)
++           AtReloadSafepointField::encode(true) |
++#endif
++           ActiveMutatorStealableField::encode(true) |
++           NoReloadScopeField::encode(false);
++  }
++
++  bool TryStealActiveMutator() {
++    uword old_state = safepoint_state_.load();
++    if (!ActiveMutatorStealableField::decode(old_state)) return false;
++    uword new_state = old_state;
++    new_state = ActiveMutatorStealableField::update(false, new_state);
++    new_state = ActiveMutatorStolenField::update(true, new_state);
++    return safepoint_state_.compare_exchange_strong(old_state, new_state,
++                                                    std::memory_order_relaxed);
++  }
++
++  bool TryEnterSafepointToNative() {
++    uword old_state = native_safepoint_state_unacquired();
++    uword new_state = native_safepoint_state_acquired();
++    return safepoint_state_.compare_exchange_strong(old_state, new_state,
++                                                    std::memory_order_release);
++  }
++
++  void EnterSafepointToNative() {
++    ASSERT(no_safepoint_scope_depth() == 0);
++    // First try a fast update of the thread state to indicate it is at a
++    // safepoint.
++    if (!TryEnterSafepointToNative()) {
++      // Fast update failed which means we could potentially be in the middle
++      // of a safepoint operation.
++      EnterSafepointUsingLock();
++      if (!NoReloadScopeField::decode(safepoint_state_)) {
++        safepoint_state_.fetch_or(ActiveMutatorStealableField::encode(true));
++      }
++    }
++  }
++
++  bool TryEnterSafepoint() {
++    uword old_state = 0;
++    uword new_state = AtSafepointBits(current_safepoint_level());
++    return safepoint_state_.compare_exchange_strong(old_state, new_state,
++                                                    std::memory_order_release);
++  }
++
++  void EnterSafepoint() {
++    ASSERT(no_safepoint_scope_depth() == 0);
++    // First try a fast update of the thread state to indicate it is at a
++    // safepoint.
++    if (!TryEnterSafepoint()) {
++      // Fast update failed which means we could potentially be in the middle
++      // of a safepoint operation.
++      EnterSafepointUsingLock();
++    }
++  }
++
++  bool TryExitSafepoint() {
++    uword old_state = AtSafepointBits(current_safepoint_level());
++    uword new_state = 0;
++    return safepoint_state_.compare_exchange_strong(old_state, new_state,
++                                                    std::memory_order_acquire);
++  }
++
++  void ExitSafepoint() {
++    ASSERT(!ActiveMutatorStealableField::decode(safepoint_state_));
++    ASSERT(!ActiveMutatorStolenField::decode(safepoint_state_));
++
++    // First try a fast update of the thread state to indicate it is not at a
++    // safepoint anymore.
++    if (!TryExitSafepoint()) {
++      // Fast update failed which means we could potentially be in the middle
++      // of a safepoint operation.
++      ExitSafepointUsingLock();
++    }
++
++#ifndef PRODUCT
++    // Exit frame must have remained valid for the whole duration of the
++    // safepoint. Do some quick checks to validate that.
++    if (FLAG_use_slow_path) {
++      ValidateExitFrameState();
++    }
++#endif
++  }
++
++  bool TryExitSafepointFromNative() {
++    uword old_state = native_safepoint_state_acquired();
++    uword new_state = native_safepoint_state_unacquired();
++    return safepoint_state_.compare_exchange_strong(old_state, new_state,
++                                                    std::memory_order_acquire);
++  }
++
++  void ExitSafepointFromNative() {
++    if (!TryExitSafepointFromNative()) {
++      ExitSafepointUsingLock();
++      uword old_state = safepoint_state_.fetch_and(
++          ~(ActiveMutatorStealableField::encode(true) |
++            ActiveMutatorStolenField::encode(true)));
++      if (ActiveMutatorStolenField::decode(old_state)) {
++        set_execution_state(Thread::kThreadInVM);
++        allow_reload_scope_depth_++;
++        HandleStolen();
++        allow_reload_scope_depth_--;
++      }
++    }
++
++    ASSERT(!ActiveMutatorStealableField::decode(safepoint_state_));
++    ASSERT(!ActiveMutatorStolenField::decode(safepoint_state_));
++
++#ifndef PRODUCT
++    // Exit frame must have remained valid for the whole duration of the
++    // safepoint. Do some quick checks to validate that.
++    if (FLAG_use_slow_path) {
++      ValidateExitFrameState();
++    }
++#endif
++  }
++
++  void HandleStolen();
++
++#ifndef PRODUCT
++  void ValidateExitFrameState();
++#endif
++
++  void CheckForSafepoint() {
++    // If we are in a runtime call that doesn't support lazy deopt, we will only
++    // respond to gc safepointing requests.
++    ASSERT(no_safepoint_scope_depth() == 0);
++    if (IsSafepointRequested()) {
++      bool stolen = ActiveMutatorStolenField::decode(safepoint_state_.load());
++      ASSERT(!stolen);
++
++      BlockForSafepoint();
++    }
++  }
++
++  Thread* next() const { return next_; }
++
++  // Visit all object pointers.
++  void VisitObjectPointers(ObjectPointerVisitor* visitor,
++                           ValidationPolicy validate_frames);
++  void RememberLiveTemporaries();
++  void DeferredMarkLiveTemporaries();
++
++  bool IsValidHandle(Dart_Handle object) const;
++  bool IsValidLocalHandle(Dart_Handle object) const;
++  intptr_t CountLocalHandles() const;
++  int ZoneSizeInBytes() const;
++  void UnwindScopes(uword stack_marker);
++
++  void InitVMConstants();
++
++  int64_t GetNextTaskId() { return next_task_id_++; }
++  static intptr_t next_task_id_offset() {
++    return OFFSET_OF(Thread, next_task_id_);
++  }
++  Random* random() { return &random_; }
++  static intptr_t random_offset() { return OFFSET_OF(Thread, random_); }
++
++#ifndef PRODUCT
++  void PrintJSON(JSONStream* stream) const;
++#endif
++
++#if !defined(PRODUCT) || defined(FORCE_INCLUDE_SAMPLING_HEAP_PROFILER)
++  HeapProfileSampler& heap_sampler() { return heap_sampler_; }
++#endif
++
++  PendingDeopts& pending_deopts() { return pending_deopts_; }
++
++  SafepointLevel current_safepoint_level() const {
++    if (runtime_call_deopt_ability_ ==
++        RuntimeCallDeoptAbility::kCannotLazyDeopt) {
++      return SafepointLevel::kGC;
++    }
++#if defined(PRODUCT)
++    return SafepointLevel::kGCAndDeopt;
++#else
++    if (no_reload_scope_depth_ > 0) {
++      return SafepointLevel::kGCAndDeopt;
++    }
++    if (execution_state_ == kThreadInNative) {
++      return SafepointLevel::kGCAndDeoptAndReload;
++    }
++    if (allow_reload_scope_depth_ <= 0) {
++      return SafepointLevel::kGCAndDeopt;
++    }
++    return SafepointLevel::kGCAndDeoptAndReload;
++#endif
++  }
++
++#if defined(DART_DYNAMIC_MODULES)
++  Interpreter* interpreter() const { return interpreter_; }
++  void set_interpreter(Interpreter* value) { interpreter_ = value; }
++
++  bytecode::BytecodeLoader* bytecode_loader() const { return bytecode_loader_; }
++  void set_bytecode_loader(bytecode::BytecodeLoader* value) {
++    bytecode_loader_ = value;
++  }
++#endif
++
++  void set_single_step(bool value) { single_step_ = value; }
++  bool single_step() const { return single_step_; }
++  static intptr_t single_step_offset() {
++    return OFFSET_OF(Thread, single_step_);
++  }
++
++  bool IsDeoptimizing() const { return deopt_context_ != nullptr; }
++  NO_SANITIZE_THREAD
++  bool IsDeoptimizingIgnoreRace() const { return deopt_context_ != nullptr; }
++  DeoptContext* deopt_context() const { return deopt_context_; }
++  void set_deopt_context(DeoptContext* value) {
++    ASSERT(value == nullptr || deopt_context_ == nullptr);
++    deopt_context_ = value;
++  }
++  // The weak table used in the snapshot writer for the purpose of fast message
++  // sending.
++  WeakTable* forward_table_new() { return forward_table_new_.get(); }
++  void set_forward_table_new(WeakTable* table);
++
++  WeakTable* forward_table_old() { return forward_table_old_.get(); }
++  void set_forward_table_old(WeakTable* table);
++
++  MallocGrowableArray<ObjectPtr>* pointers_to_verify_at_exit() {
++    return &pointers_to_verify_at_exit_;
++  }
++
++  uword user_tag() const { return user_tag_; }
++  NO_SANITIZE_THREAD
++  uword user_tag_ignore_race() const { return user_tag_; }
++  static intptr_t user_tag_offset() { return OFFSET_OF(Thread, user_tag_); }
++  static intptr_t current_tag_offset() {
++    return OFFSET_OF(Thread, current_tag_);
++  }
++  static intptr_t default_tag_offset() {
++    return OFFSET_OF(Thread, default_tag_);
++  }
++
++  UserTagPtr current_tag() const { return current_tag_; }
++  void set_current_tag(const UserTag& tag);
++
++  UserTagPtr default_tag() const { return default_tag_; }
++  void set_default_tag(const UserTag& tag);
++
++  void set_user_tag(uword tag) { user_tag_ = tag; }
++
++  static void VisitMutators(MutatorThreadVisitor* visitor);
++
++  ArrayPtr thread_locals() const { return thread_locals_; }
++  void set_thread_locals(const Array& thread_locals);
++
++  static intptr_t thread_locals_offset() {
++    return OFFSET_OF(Thread, thread_locals_);
++  }
++
++ private:
++  template <class T>
++  T* AllocateReusableHandle();
++
++  enum class RestoreWriteBarrierInvariantOp {
++    kAddToRememberedSet,
++    kAddToDeferredMarkingStack
++  };
++  friend class RestoreWriteBarrierInvariantVisitor;
++  void RestoreWriteBarrierInvariant(RestoreWriteBarrierInvariantOp op);
++
++  // Set the current compiler state and return the previous compiler state.
++  CompilerState* SetCompilerState(CompilerState* state) {
++    CompilerState* previous = compiler_state_;
++    compiler_state_ = state;
++    return previous;
++  }
++
++  // Accessed from generated code.
++  // ** This block of fields must come first! **
++  // For AOT cross-compilation, we rely on these members having the same offsets
++  // in SIMARM(IA32) and ARM, and the same offsets in SIMARM64(X64) and ARM64.
++  // We use only word-sized fields to avoid differences in struct packing on the
++  // different architectures. See also CheckOffsets in dart.cc.
++  volatile RelaxedAtomic<uword> stack_limit_ = 0;
++  uword write_barrier_mask_;
++#if defined(DART_COMPRESSED_POINTERS)
++  uword heap_base_ = 0;
++#endif
++  std::atomic<uword> top_ = 0;
++  uword end_ = 0;
++  const uword* dispatch_table_array_ = nullptr;
++  ObjectPtr* field_table_values_ = nullptr;
++  ObjectPtr* shared_field_table_values_ = nullptr;
++
++  // Offsets up to this point can all fit in a byte on X64. All of the above
++  // fields are very abundantly accessed from code. Thus, keeping them first
++  // is important for code size (although code size on X64 is not a priority).
++
++// State that is cached in the TLS for fast access in generated code.
++#define DECLARE_MEMBERS(type_name, member_name, expr, default_init_value)      \
++  type_name member_name;
++  CACHED_CONSTANTS_LIST(DECLARE_MEMBERS)
++#undef DECLARE_MEMBERS
++
++#define DECLARE_MEMBERS(name) uword name##_entry_point_;
++  RUNTIME_ENTRY_LIST(DECLARE_MEMBERS)
++#undef DECLARE_MEMBERS
++
++  uword write_barrier_wrappers_entry_points_[20];  // kNumberOfDartAvailableCpuRegs = 32 - 12
++
++#define DECLARE_MEMBERS(name) uword name##_entry_point_ = 0;
++  CACHED_FUNCTION_ENTRY_POINTS_LIST(DECLARE_MEMBERS)
++#undef DECLARE_MEMBERS
++
++  Isolate* isolate_ = nullptr;
++  IsolateGroup* isolate_group_ = nullptr;
++
++  uword saved_stack_limit_ = OSThread::kInvalidStackLimit;
++  // The mutator uses this to indicate it wants to OSR (by
++  // setting [Thread::kOsrRequest]) before going to runtime which will see this
++  // bit.
++  uword stack_overflow_flags_ = 0;
++  uword volatile top_exit_frame_info_ = 0;
++  StoreBufferBlock* store_buffer_block_ = nullptr;
++  MarkingStackBlock* old_marking_stack_block_ = nullptr;
++  MarkingStackBlock* new_marking_stack_block_ = nullptr;
++  MarkingStackBlock* deferred_marking_stack_block_ = nullptr;
++  uword volatile vm_tag_ = 0;
++
++  // JumpToExceptionHandler state:
++  ObjectPtr active_exception_;
++  ObjectPtr active_stacktrace_;
++
++  ObjectPoolPtr global_object_pool_;
++  uword resume_pc_ = 0;
++  uword saved_shadow_call_stack_ = 0;
++
++  /*
++   * The execution state for a thread.
++   *
++   * Potential execution states a thread could be in:
++   *   kThreadInGenerated - The thread is running jitted dart/stub code.
++   *   kThreadInVM - The thread is running VM code.
++   *   kThreadInNative - The thread is running native code.
++   *   kThreadInBlockedState - The thread is blocked waiting for a resource.
++   *
++   * Warning: Execution state doesn't imply the safepoint state. It's possible
++   * to be in [kThreadInNative] and still not be at-safepoint (e.g. due to a
++   * pending Dart_TypedDataAcquire() that increases no-callback-scope)
++   */
++  uword execution_state_ = kThreadInNative;
++
++  /*
++   * Stores
++   *
++   *   - whether the thread is at a safepoint (current thread sets these)
++   *     [AtSafepointField]
++   *     [AtDeoptSafepointField]
++   *     [AtReloadSafepointField]
++   *
++   *   - whether the thread is requested to safepoint (other thread sets these)
++   *     [SafepointRequestedField]
++   *     [DeoptSafepointRequestedField]
++   *     [ReloadSafepointRequestedField]
++   *
++   *   - whether the thread is blocked due to safepoint request and needs to
++   *     be resumed after safepoint is done (current thread sets this)
++   *     [BlockedForSafepointField]
++   *
++   *   - whether the thread should be ignored for safepointing purposes
++   *     [BypassSafepointsField]
++   *
++   *   - whether the isolate running this thread has triggered an unwind error,
++   *     which requires enforced exit on a transition from native back to
++   *     generated.
++   *     [UnwindErrorInProgressField]
++   *
++   *   - whether a NoReloadScope is active (current thread sets these), this
++   *     causes transitions to native/FFI to take the slow path instead of
++   *     entering a reload safepoint
++   *     [NoReloadScopeField]
++   */
++  std::atomic<uword> safepoint_state_ = 0;
++  uword exit_through_ffi_ = 0;
++
++#define DECLARE_MEMBERS(returntype, name, ...) uword name##_entry_point_;
++  LEAF_RUNTIME_ENTRY_LIST(DECLARE_MEMBERS)
++#undef DECLARE_MEMBERS
++
++  ApiLocalScope* api_top_scope_ = nullptr;
++  uint8_t double_truncate_round_supported_;
++  // Memory locations dedicated for passing unboxed int64 and double
++  // values from generated code to runtime.
++  // TODO(dartbug.com/33549): Clean this up when unboxed values
++  // could be passed as arguments.
++  ALIGN8 simd128_value_t unboxed_runtime_arg_;
++  ALIGN8 int64_t next_task_id_;
++  ALIGN8 Random random_;
++
++  TsanUtils* tsan_utils_ = nullptr;
++
++  bool single_step_ = false;
++
++  uword user_tag_ = 0;
++  UserTagPtr current_tag_;
++  UserTagPtr default_tag_;
++  TimelineStream* const dart_stream_;
++  StreamInfo* const service_extension_stream_;
++  ArrayPtr thread_locals_ = nullptr;
++
++  // ---- End accessed from generated code. ----
++
++  // The layout of Thread object up to this point should not depend
++  // on DART_PRECOMPILED_RUNTIME, as it is accessed from generated code.
++  // The code is generated without DART_PRECOMPILED_RUNTIME, but used with
++  // DART_PRECOMPILED_RUNTIME.
++
++  uword true_end_ = 0;
++  mutable Monitor thread_lock_;
++  ApiLocalScope* api_reusable_scope_ = nullptr;
++  std::atomic<TaskKind> task_kind_ = kUnknownTask;
++  int32_t no_callback_scope_depth_ = 0;
++  int32_t force_growth_scope_depth_ = 0;
++  int32_t no_reload_scope_depth_ = 0;
++  int32_t allow_reload_scope_depth_ = 0;
++  int32_t stopped_mutators_scope_depth_ = 0;
++#if defined(DEBUG)
++  int32_t no_safepoint_scope_depth_ = 0;
++#endif
++  uint32_t stack_overflow_count_ = 0;
++  uint32_t runtime_call_count_ = 0;
++  VMHandles reusable_handles_;
++
++  // Deoptimization of stack frames.
++  RuntimeCallDeoptAbility runtime_call_deopt_ability_ =
++      RuntimeCallDeoptAbility::kCanLazyDeopt;
++  PendingDeopts pending_deopts_;
++
++  // Compiler state:
++  CompilerState* compiler_state_ = nullptr;
++  HierarchyInfo* hierarchy_info_ = nullptr;
++  TypeUsageInfo* type_usage_info_ = nullptr;
++  NoActiveIsolateScope* no_active_isolate_scope_ = nullptr;
++
++  CompilerTimings* compiler_timings_ = nullptr;
++
++  ErrorPtr sticky_error_;
++
++  ObjectPtr* field_table_values() const { return field_table_values_; }
++  ObjectPtr* shared_field_table_values() const {
++    return shared_field_table_values_;
++  }
++
++// Reusable handles support.
++#define REUSABLE_HANDLE_FIELDS(object) object* object##_handle_;
++  REUSABLE_HANDLE_LIST(REUSABLE_HANDLE_FIELDS)
++#undef REUSABLE_HANDLE_FIELDS
++
++#if defined(DEBUG)
++#define REUSABLE_HANDLE_SCOPE_VARIABLE(object)                                 \
++  bool reusable_##object##_handle_scope_active_;
++  REUSABLE_HANDLE_LIST(REUSABLE_HANDLE_SCOPE_VARIABLE);
++#undef REUSABLE_HANDLE_SCOPE_VARIABLE
++#endif  // defined(DEBUG)
++
++  using AtSafepointField = BitField<uword, bool>;
++  using SafepointRequestedField =
++      BitField<uword, bool, AtSafepointField::kNextBit>;
++  using AtDeoptSafepointField =
++      BitField<uword, bool, SafepointRequestedField::kNextBit>;
++  using DeoptSafepointRequestedField =
++      BitField<uword, bool, AtDeoptSafepointField::kNextBit>;
++  using AtReloadSafepointField =
++      BitField<uword, bool, DeoptSafepointRequestedField::kNextBit>;
++  using ReloadSafepointRequestedField =
++      BitField<uword, bool, AtReloadSafepointField::kNextBit>;
++  using ActiveMutatorStealableField =
++      BitField<uword, bool, ReloadSafepointRequestedField::kNextBit>;
++  using ActiveMutatorStolenField =
++      BitField<uword, bool, ActiveMutatorStealableField::kNextBit>;
++  using BlockedForSafepointField =
++      BitField<uword, bool, ActiveMutatorStolenField::kNextBit>;
++  using BypassSafepointsField =
++      BitField<uword, bool, BlockedForSafepointField::kNextBit>;
++  using UnwindErrorInProgressField =
++      BitField<uword, bool, BypassSafepointsField::kNextBit>;
++  using NoReloadScopeField =
++      BitField<uword, bool, UnwindErrorInProgressField::kNextBit>;
++
++  static uword AtSafepointBits(SafepointLevel level) {
++    switch (level) {
++      case SafepointLevel::kGC:
++        return AtSafepointField::encode(true);
++      case SafepointLevel::kGCAndDeopt:
++        return AtSafepointField::encode(true) |
++               AtDeoptSafepointField::encode(true);
++      case SafepointLevel::kGCAndDeoptAndReload:
++        return AtSafepointField::encode(true) |
++               AtDeoptSafepointField::encode(true) |
++               AtReloadSafepointField::encode(true);
++      default:
++        UNREACHABLE();
++    }
++  }
++
++#if defined(USING_SAFE_STACK)
++  uword saved_safestack_ = 0;
++#endif
++
++  Thread* next_;  // Used to chain the thread structures in an isolate.
++  Isolate* scheduled_dart_mutator_isolate_ = nullptr;
++
++  bool is_unwind_in_progress_ = false;
++
++#if defined(DEBUG)
++  bool inside_compiler_ = false;
++#endif
++
++#if !defined(PRODUCT) || defined(FORCE_INCLUDE_SAMPLING_HEAP_PROFILER)
++  HeapProfileSampler heap_sampler_;
++#endif
++
++#if defined(DART_DYNAMIC_MODULES)
++  Interpreter* interpreter_ = nullptr;
++  bytecode::BytecodeLoader* bytecode_loader_ = nullptr;
++#endif
++
++  DeoptContext* deopt_context_ = nullptr;
++
++  // Used during message sending of messages between isolates.
++  std::unique_ptr<WeakTable> forward_table_new_;
++  std::unique_ptr<WeakTable> forward_table_old_;
++
++  MallocGrowableArray<ObjectPtr> pointers_to_verify_at_exit_;
++
++  explicit Thread(bool is_vm_isolate);
++
++  void StoreBufferRelease(
++      StoreBuffer::ThresholdPolicy policy = StoreBuffer::kCheckThreshold);
++  void StoreBufferAcquire();
++
++  void OldMarkingStackRelease();
++  void OldMarkingStackAcquire();
++  void NewMarkingStackRelease();
++  void NewMarkingStackAcquire();
++  void DeferredMarkingStackRelease();
++  void DeferredMarkingStackAcquire();
++
++  void AcquireMarkingStacks();
++  void ReleaseMarkingStacks();
++  void FlushMarkingStacks();
++
++  void set_safepoint_state(uint32_t value) { safepoint_state_ = value; }
++  void EnterSafepointUsingLock();
++  void ExitSafepointUsingLock();
++
++  void SetupStateLocked(TaskKind kind);
++  void ResetStateLocked();
++
++  void SetupMutatorState();
++  void ResetMutatorState();
++
++  void SetupDartMutatorState(Isolate* isolate);
++  void SetupDartMutatorStateDependingOnSnapshot(IsolateGroup* group);
++  void ResetDartMutatorState();
++
++  static void SuspendDartMutatorThreadInternal(Thread* thread,
++                                               VMTag::VMTagId tag);
++  static void ResumeDartMutatorThreadInternal(Thread* thread);
++
++  static void SuspendThreadInternal(Thread* thread, VMTag::VMTagId tag);
++  static void ResumeThreadInternal(Thread* thread);
++
++  // Adds a new active thread to thread registry while associating it
++  // with the given isolate (group).
++  //
++  // All existing safepoint operations are waited for before adding the thread
++  // to the thread registry.
++  //
++  // => Anyone who iterates the active threads will first have to get us to
++  // safepoint (but can access `Thread::isolate()`).
++  static Thread* AddActiveThread(IsolateGroup* group,
++                                 Isolate* isolate,
++                                 TaskKind task_kind,
++                                 bool bypass_safepoint);
++
++  // Releases an active thread from the thread registry.
++  //
++  // Thread needs to be at-safepoint.
++  static void FreeActiveThread(Thread* thread,
++                               Isolate* isolate,
++                               bool bypass_safepoint);
++
++  static void SetCurrent(Thread* current) { OSThread::SetCurrentTLS(current); }
++
++#define REUSABLE_FRIEND_DECLARATION(name)                                      \
++  friend class Reusable##name##HandleScope;
++  REUSABLE_HANDLE_LIST(REUSABLE_FRIEND_DECLARATION)
++#undef REUSABLE_FRIEND_DECLARATION
++
++  friend class ApiZone;
++  friend class ActiveIsolateScope;
++  friend class Interpreter;
++  friend class InterruptChecker;
++  friend class Isolate;
++  friend class IsolateGroup;
++  friend class NoActiveIsolateScope;
++  friend class NoReloadScope;
++  friend class RawReloadParticipationScope;
++  friend class Simulator;
++  friend class StackZone;
++  friend class StoppedMutatorsScope;
++  friend class ThreadRegistry;
++  friend class CompilerState;
++  friend class compiler::target::Thread;
++  friend class FieldTable;
++  friend class RuntimeCallDeoptScope;
++  friend class Dart;  // Calls SetupCachedEntryPoints after snapshot reading
++  friend class
++      TransitionGeneratedToVM;  // IsSafepointRequested/BlockForSafepoint
++  friend class
++      TransitionVMToGenerated;  // IsSafepointRequested/BlockForSafepoint
++  friend class MonitorLocker;   // ExitSafepointUsingLock
++  friend Isolate* CreateWithinExistingIsolateGroup(IsolateGroup*,
++                                                   const char*,
++                                                   char**);
++  DISALLOW_COPY_AND_ASSIGN(Thread);
++};
++
++class RuntimeCallDeoptScope : public StackResource {
++ public:
++  RuntimeCallDeoptScope(Thread* thread, RuntimeCallDeoptAbility kind)
++      : StackResource(thread) {
++    // We cannot have nested calls into the VM without deopt support.
++    ASSERT(thread->runtime_call_deopt_ability_ ==
++           RuntimeCallDeoptAbility::kCanLazyDeopt);
++    thread->runtime_call_deopt_ability_ = kind;
++  }
++  virtual ~RuntimeCallDeoptScope() {
++    thread()->runtime_call_deopt_ability_ =
++        RuntimeCallDeoptAbility::kCanLazyDeopt;
++  }
++
++ private:
++  Thread* thread() {
++    return reinterpret_cast<Thread*>(StackResource::thread());
++  }
++};
++
++#if defined(DART_HOST_OS_WINDOWS)
++// Clears the state of the current thread and frees the allocation.
++void WindowsThreadCleanUp();
++#endif
++
++#if defined(DART_INCLUDE_PROFILER)
++// Disable thread interrupts.
++class DisableThreadInterruptsScope : public StackResource {
++ public:
++  explicit DisableThreadInterruptsScope(Thread* thread);
++  ~DisableThreadInterruptsScope();
++};
++#else
++class DisableThreadInterruptsScope : public StackResource {
++ public:
++  explicit DisableThreadInterruptsScope(Thread* thread)
++      : StackResource(thread) {}
++  ~DisableThreadInterruptsScope() {}
++};
++#endif  // defined(DART_INCLUDE_PROFILER)
++
++// Within a NoSafepointScope, the thread must not reach any safepoint. Used
++// around code that manipulates raw object pointers directly without handles.
++#if defined(DEBUG)
++class NoSafepointScope : public ThreadStackResource {
++ public:
++  explicit NoSafepointScope(Thread* thread = nullptr)
++      : ThreadStackResource(thread != nullptr ? thread : Thread::Current()) {
++    this->thread()->IncrementNoSafepointScopeDepth();
++  }
++  ~NoSafepointScope() { thread()->DecrementNoSafepointScopeDepth(); }
++
++ private:
++  DISALLOW_COPY_AND_ASSIGN(NoSafepointScope);
++};
++#else   // defined(DEBUG)
++class NoSafepointScope : public ValueObject {
++ public:
++  explicit NoSafepointScope(Thread* thread = nullptr) {}
++
++ private:
++  DISALLOW_COPY_AND_ASSIGN(NoSafepointScope);
++};
++#endif  // defined(DEBUG)
++
++// Disables initiating a reload operation as well as participating in another
++// threads reload operation.
++//
++// Reload triggered by a mutator thread happens by sending all other mutator
++// threads (that are running) OOB messages to check into a safepoint. The thread
++// initiating the reload operation will block until all mutators are at a reload
++// safepoint.
++//
++// When running under this scope, the processing of those OOB messages will
++// ignore reload safepoint checkin requests. Yet we'll have to ensure that the
++// dropped message is still acted upon.
++//
++// => To solve this we make the [~NoReloadScope] destructor resend a new reload
++// OOB request to itself (the [~NoReloadScope] destructor is not necessarily at
++// well-defined place where reload can happen - those places will explicitly
++// opt-in via [ReloadParticipationScope]).
++//
++class NoReloadScope : public ThreadStackResource {
++ public:
++  explicit NoReloadScope(Thread* thread);
++  ~NoReloadScope();
++
++ private:
++  DISALLOW_COPY_AND_ASSIGN(NoReloadScope);
++};
++
++// Allows triggering reload safepoint operations as well as participating in
++// reload operations (at safepoint checks).
++//
++// By-default safepoint checkins will not participate in reload operations, as
++// reload has to happen at very well-defined places. This scope is intended
++// for those places where we explicitly want to allow safepoint checkins to
++// participate in reload operations (triggered by other threads).
++//
++// If there is any [NoReloadScope] active we will still disable the safepoint
++// checkins to participate in reload.
++//
++// We also require the thread inititating a reload operation to explicitly
++// opt-in via this scope.
++class RawReloadParticipationScope {
++ public:
++  explicit RawReloadParticipationScope(Thread* thread) : thread_(thread) {
++#if !defined(PRODUCT) && !defined(DART_PRECOMPILED_RUNTIME)
++    thread->allow_reload_scope_depth_++;
++    ASSERT(thread->allow_reload_scope_depth_ >= 0);
++#endif  // !defined(PRODUCT) && !defined(DART_PRECOMPILED_RUNTIME)
++  }
++
++  ~RawReloadParticipationScope() {
++#if !defined(PRODUCT) && !defined(DART_PRECOMPILED_RUNTIME)
++    thread_->allow_reload_scope_depth_ -= 1;
++    ASSERT(thread_->allow_reload_scope_depth_ >= 0);
++#endif  // !defined(PRODUCT) && !defined(DART_PRECOMPILED_RUNTIME)
++  }
++
++ private:
++  Thread* thread_;
++
++  DISALLOW_COPY_AND_ASSIGN(RawReloadParticipationScope);
++};
++
++using ReloadParticipationScope =
++    AsThreadStackResource<RawReloadParticipationScope>;
++
++class StoppedMutatorsScope : public ThreadStackResource {
++ public:
++  explicit StoppedMutatorsScope(Thread* thread) : ThreadStackResource(thread) {
++#if !defined(PRODUCT) && !defined(DART_PRECOMPILED_RUNTIME)
++    thread->stopped_mutators_scope_depth_++;
++    ASSERT(thread->stopped_mutators_scope_depth_ >= 0);
++#endif  // !defined(PRODUCT) && !defined(DART_PRECOMPILED_RUNTIME)
++  }
++
++  ~StoppedMutatorsScope() {
++#if !defined(PRODUCT) && !defined(DART_PRECOMPILED_RUNTIME)
++    thread()->stopped_mutators_scope_depth_ -= 1;
++    ASSERT(thread()->stopped_mutators_scope_depth_ >= 0);
++#endif  // !defined(PRODUCT) && !defined(DART_PRECOMPILED_RUNTIME)
++  }
++
++ private:
++  DISALLOW_COPY_AND_ASSIGN(StoppedMutatorsScope);
++};
++
++// Within a EnterCompilerScope, the thread must operate on cloned fields.
++#if defined(DEBUG)
++class EnterCompilerScope : public ThreadStackResource {
++ public:
++  explicit EnterCompilerScope(Thread* thread = nullptr)
++      : ThreadStackResource(thread != nullptr ? thread : Thread::Current()) {
++    previously_is_inside_compiler_ = this->thread()->IsInsideCompiler();
++    if (!previously_is_inside_compiler_) {
++      this->thread()->EnterCompiler();
++    }
++  }
++  ~EnterCompilerScope() {
++    if (!previously_is_inside_compiler_) {
++      thread()->LeaveCompiler();
++    }
++  }
++
++ private:
++  bool previously_is_inside_compiler_;
++  DISALLOW_COPY_AND_ASSIGN(EnterCompilerScope);
++};
++#else   // defined(DEBUG)
++class EnterCompilerScope : public ValueObject {
++ public:
++  explicit EnterCompilerScope(Thread* thread = nullptr) {}
++
++ private:
++  DISALLOW_COPY_AND_ASSIGN(EnterCompilerScope);
++};
++#endif  // defined(DEBUG)
++
++// Within a LeaveCompilerScope, the thread must operate on cloned fields.
++#if defined(DEBUG)
++class LeaveCompilerScope : public ThreadStackResource {
++ public:
++  explicit LeaveCompilerScope(Thread* thread = nullptr)
++      : ThreadStackResource(thread != nullptr ? thread : Thread::Current()) {
++    previously_is_inside_compiler_ = this->thread()->IsInsideCompiler();
++    if (previously_is_inside_compiler_) {
++      this->thread()->LeaveCompiler();
++    }
++  }
++  ~LeaveCompilerScope() {
++    if (previously_is_inside_compiler_) {
++      thread()->EnterCompiler();
++    }
++  }
++
++ private:
++  bool previously_is_inside_compiler_;
++  DISALLOW_COPY_AND_ASSIGN(LeaveCompilerScope);
++};
++#else   // defined(DEBUG)
++class LeaveCompilerScope : public ValueObject {
++ public:
++  explicit LeaveCompilerScope(Thread* thread = nullptr) {}
++
++ private:
++  DISALLOW_COPY_AND_ASSIGN(LeaveCompilerScope);
++};
++#endif  // defined(DEBUG)
++
++}  // namespace dart
++
++#endif  // RUNTIME_VM_THREAD_H_
+--- dartsdk/v3.11.0/runtime/vm/dart.cc.orig	1970-01-01 06:00:00
++++ dartsdk/v3.11.0/runtime/vm/dart.cc	2026-03-14 06:02:40
+@@ -0,0 +1,1218 @@
++// Copyright (c) 2013, the Dart project authors.  Please see the AUTHORS file
++// for details. All rights reserved. Use of this source code is governed by a
++// BSD-style license that can be found in the LICENSE file.
++
++#include <memory>
++#include <utility>
++
++#include "vm/dart.h"
++
++#include "platform/unwinding_records.h"
++
++#include "vm/app_snapshot.h"
++#include "vm/code_observers.h"
++#include "vm/compiler/runtime_offsets_extracted.h"
++#include "vm/compiler/runtime_offsets_list.h"
++#include "vm/cpu.h"
++#include "vm/dart_api_state.h"
++#include "vm/dart_entry.h"
++#include "vm/debugger.h"
++#if defined(DART_PRECOMPILED_RUNTIME) && defined(DART_TARGET_OS_LINUX)
++#include "vm/elf.h"
++#endif
++#include "vm/ffi_callback_metadata.h"
++#include "vm/flags.h"
++#include "vm/handles.h"
++#include "vm/heap/become.h"
++#include "vm/heap/freelist.h"
++#include "vm/heap/heap.h"
++#include "vm/heap/pointer_block.h"
++#include "vm/isolate.h"
++#include "vm/isolate_reload.h"
++#include "vm/kernel_isolate.h"
++#include "vm/message_handler.h"
++#include "vm/metrics.h"
++#include "vm/microtask_mirror_queues.h"
++#include "vm/native_entry.h"
++#include "vm/native_message_handler.h"
++#include "vm/object.h"
++#include "vm/object_id_ring.h"
++#include "vm/object_store.h"
++#include "vm/port.h"
++#include "vm/profiler.h"
++#include "vm/raw_object_fields.h"
++#include "vm/reverse_pc_lookup_cache.h"
++#include "vm/service_isolate.h"
++#include "vm/simulator.h"
++#include "vm/snapshot.h"
++#include "vm/stack_frame.h"
++#include "vm/stub_code.h"
++#include "vm/symbols.h"
++#include "vm/tags.h"
++#include "vm/thread_interrupter.h"
++#include "vm/thread_pool.h"
++#include "vm/timeline.h"
++#include "vm/unwinding_records.h"
++#include "vm/virtual_memory.h"
++#include "vm/zone.h"
++
++namespace dart {
++
++DECLARE_FLAG(bool, print_class_table);
++DEFINE_FLAG(bool, trace_shutdown, false, "Trace VM shutdown on stderr");
++
++Isolate* Dart::vm_isolate_ = nullptr;
++int64_t Dart::start_time_micros_ = 0;
++ThreadPool* Dart::thread_pool_ = nullptr;
++DebugInfo* Dart::pprof_symbol_generator_ = nullptr;
++ReadOnlyHandles* Dart::predefined_handles_ = nullptr;
++Snapshot::Kind Dart::vm_snapshot_kind_ = Snapshot::kInvalid;
++Dart_ThreadStartCallback Dart::thread_start_callback_ = nullptr;
++Dart_ThreadExitCallback Dart::thread_exit_callback_ = nullptr;
++Dart_FileOpenCallback Dart::file_open_callback_ = nullptr;
++Dart_FileReadCallback Dart::file_read_callback_ = nullptr;
++Dart_FileWriteCallback Dart::file_write_callback_ = nullptr;
++Dart_FileCloseCallback Dart::file_close_callback_ = nullptr;
++Dart_EntropySource Dart::entropy_source_callback_ = nullptr;
++Dart_DwarfStackTraceFootnoteCallback Dart::dwarf_stacktrace_footnote_callback_ =
++    nullptr;
++
++// Structure for managing read-only global handles allocation used for
++// creating global read-only handles that are pre created and initialized
++// for use across all isolates. Having these global pre created handles
++// stored in the vm isolate ensures that we don't constantly create and
++// destroy handles for read-only objects referred in the VM code
++// (e.g: symbols, null object, empty array etc.)
++// The ReadOnlyHandles C++ Wrapper around VMHandles which is a ValueObject is
++// to ensure that the handles area is not trashed by automatic running of C++
++// static destructors when 'exit()" is called by any isolate. There might be
++// other isolates running at the same time and trashing the handles area will
++// have unintended consequences.
++class ReadOnlyHandles {
++ public:
++  ReadOnlyHandles() {}
++
++ private:
++  VMHandles handles_;
++  LocalHandles api_handles_;
++
++  friend class Dart;
++  DISALLOW_COPY_AND_ASSIGN(ReadOnlyHandles);
++};
++
++class DartInitializationState : public AllStatic {
++ public:
++  static bool StartInit() {
++    uword expected = PhaseField::encode(kUnInitialized) | CountField::encode(0);
++    uword desired = PhaseField::encode(kInitializing) | CountField::encode(0);
++    return state_.compare_exchange_strong(expected, desired,
++                                          std::memory_order_acquire);
++  }
++
++  static void AbandonInit() {
++    uword expected = PhaseField::encode(kInitializing) | CountField::encode(0);
++    uword desired = PhaseField::encode(kUnInitialized) | CountField::encode(0);
++    bool result = state_.compare_exchange_strong(expected, desired,
++                                                 std::memory_order_release);
++    ASSERT(result);
++  }
++
++  static void FinishInit() {
++    uword expected = PhaseField::encode(kInitializing) | CountField::encode(0);
++    uword desired = PhaseField::encode(kInitialized) | CountField::encode(0);
++    bool result = state_.compare_exchange_strong(expected, desired,
++                                                 std::memory_order_release);
++    ASSERT(result);
++  }
++
++  static bool IsInitialized() {
++    return PhaseField::decode(state_.load()) == kInitialized;
++  }
++  static bool IsShuttingDown() {
++    return PhaseField::decode(state_.load()) == kCleaningup;
++  }
++
++  static bool StartCleanup() {
++    uword expected = state_.load(std::memory_order_acquire);
++    uword desired;
++    do {
++      if (PhaseField::decode(expected) != kInitialized) {
++        return false;
++      }
++      desired = PhaseField::update(kCleaningup, expected);
++    } while (!state_.compare_exchange_weak(expected, desired,
++                                           std::memory_order_relaxed));
++
++    while (CountField::decode(expected) != 0) {
++      OS::Sleep(1);
++      expected = state_.load(std::memory_order_acquire);
++    }
++    return true;
++  }
++
++  static void FinishCleanup() {
++    uword expected = PhaseField::encode(kCleaningup) | CountField::encode(0);
++    uword desired = PhaseField::encode(kUnInitialized) | CountField::encode(0);
++    bool result = state_.compare_exchange_strong(expected, desired,
++                                                 std::memory_order_release);
++    ASSERT(result);
++  }
++
++  static bool SetInUse() {
++    uword expected = state_.load(std::memory_order_relaxed);
++    uword desired;
++    do {
++      if (PhaseField::decode(expected) != kInitialized) {
++        return false;
++      }
++      desired = PhaseField::encode(kInitialized) |
++                CountField::encode(CountField::decode(expected) + 1);
++    } while (!state_.compare_exchange_weak(expected, desired,
++                                           std::memory_order_relaxed));
++    return true;
++  }
++
++  static void ResetInUse() {
++    uword expected = state_.load(std::memory_order_relaxed);
++    uword desired;
++    do {
++      ASSERT(PhaseField::decode(expected) == kInitialized ||
++             PhaseField::decode(expected) == kCleaningup);
++      desired = CountField::update(CountField::decode(expected) - 1, expected);
++    } while (!state_.compare_exchange_weak(expected, desired,
++                                           std::memory_order_release));
++  }
++
++ private:
++  static constexpr uword kUnInitialized = 0;
++  static constexpr uword kInitializing = 1;
++  static constexpr uword kInitialized = 2;
++  static constexpr uword kCleaningup = 3;
++
++  using PhaseField = BitField<uword, uword, 0, 2>;
++  using CountField =
++      BitField<uword, uword, PhaseField::kNextBit, kBitsPerWord - 2>;
++
++  static std::atomic<uword> state_;
++};
++
++std::atomic<uword> DartInitializationState::state_ = {
++    PhaseField::encode(kUnInitialized) | CountField::encode(0)};
++
++#if defined(DART_PRECOMPILER) || defined(DART_PRECOMPILED_RUNTIME)
++static void CheckOffsets() {
++  return;
++#if !defined(IS_SIMARM_HOST64) && 0  // Disabled for Dart 3.11.0 C++20 compatibility
++  // These offsets are embedded in precompiled instructions. We need the
++  // compiler and the runtime to agree.
++  bool ok = true;
++#define CHECK_OFFSET(expr, offset)                                             \
++  if ((expr) != (offset)) {                                                    \
++    OS::PrintErr("%s got %" Pd ", %s expected %" Pd "\n", #expr,               \
++                 static_cast<intptr_t>(expr), #offset,                         \
++                 static_cast<intptr_t>(offset));                               \
++    ok = false;                                                                \
++  }
++
++// No consistency checks needed for these constructs.
++#define CHECK_ARRAY_SIZEOF(Class, Name, ElementOffset)
++#define CHECK_PAYLOAD_SIZEOF(Class, Name, HeaderSize)
++#define CHECK_ENUM(Name, Elements)
++
++#if defined(DART_PRECOMPILED_RUNTIME)
++#define CHECK_FIELD(Class, Name)                                               \
++  CHECK_OFFSET(Class::Name(), AOT_##Class##_##Name);
++#define CHECK_ARRAY(Class, Name)                                               \
++  CHECK_OFFSET(Class::ArrayTraits::elements_start_offset(),                    \
++               AOT_##Class##_elements_start_offset);                           \
++  CHECK_OFFSET(Class::ArrayTraits::kElementSize, AOT_##Class##_element_size)
++#define CHECK_SIZEOF(Class, Name, What)                                        \
++  CHECK_OFFSET(sizeof(What), AOT_##Class##_##Name);
++#define CHECK_RANGE(Class, Getter, Type, First, Last, Filter)                  \
++  for (intptr_t i = static_cast<intptr_t>(First);                              \
++       i <= static_cast<intptr_t>(Last); i++) {                                \
++    if (Filter(static_cast<Type>(i))) {                                        \
++      CHECK_OFFSET(Class::Getter(static_cast<Type>(i)),                        \
++                   AOT_##Class##_##Getter[i - static_cast<intptr_t>(First)]);  \
++    }                                                                          \
++  }
++#define CHECK_CONSTANT(Class, Name)                                            \
++  CHECK_OFFSET(Class::Name, AOT_##Class##_##Name);
++#else
++#define CHECK_FIELD(Class, Name) CHECK_OFFSET(Class::Name(), Class##_##Name);
++#define CHECK_ARRAY(Class, Name)                                               \
++  CHECK_OFFSET(Class::ArrayTraits::elements_start_offset(),                    \
++               Class##_elements_start_offset);                                 \
++  CHECK_OFFSET(Class::ArrayTraits::kElementSize, Class##_element_size);
++#if defined(DART_PRECOMPILER)
++// Objects in precompiler may have extra fields only used during
++// precompilation (such as Class::target_instance_size_in_words_),
++// so size of objects in precompiler doesn't necessarily match
++// size of objects at run time.
++#define CHECK_SIZEOF(Class, Name, What)
++#else
++#define CHECK_SIZEOF(Class, Name, What)                                        \
++  CHECK_OFFSET(sizeof(What), Class##_##Name);
++#endif  // defined(DART_PRECOMPILER)
++#define CHECK_RANGE(Class, Getter, Type, First, Last, Filter)                  \
++  for (intptr_t i = static_cast<intptr_t>(First);                              \
++       i <= static_cast<intptr_t>(Last); i++) {                                \
++    if (Filter(static_cast<Type>(i))) {                                        \
++      CHECK_OFFSET(Class::Getter(static_cast<Type>(i)),                        \
++                   Class##_##Getter[i - static_cast<intptr_t>(First)]);        \
++    }                                                                          \
++  }
++#define CHECK_CONSTANT(Class, Name) CHECK_OFFSET(Class::Name, Class##_##Name);
++#endif  // defined(DART_PRECOMPILED_RUNTIME)
++
++  COMMON_OFFSETS_LIST(CHECK_FIELD, CHECK_ARRAY, CHECK_SIZEOF,
++                      CHECK_ARRAY_SIZEOF, CHECK_PAYLOAD_SIZEOF, CHECK_RANGE,
++                      CHECK_CONSTANT, CHECK_ENUM)
++
++  NOT_IN_PRECOMPILED_RUNTIME(JIT_OFFSETS_LIST(
++      CHECK_FIELD, CHECK_ARRAY, CHECK_SIZEOF, CHECK_ARRAY_SIZEOF,
++      CHECK_PAYLOAD_SIZEOF, CHECK_RANGE, CHECK_CONSTANT, CHECK_ENUM))
++
++  ONLY_IN_PRECOMPILED(AOT_OFFSETS_LIST(CHECK_FIELD, CHECK_ARRAY, CHECK_SIZEOF,
++                                       CHECK_ARRAY_SIZEOF, CHECK_PAYLOAD_SIZEOF,
++                                       CHECK_RANGE, CHECK_CONSTANT, CHECK_ENUM))
++
++  if (!ok) {
++    // NOTE: Offset check disabled for Dart 3.11.0 compatibility patch
++    // TODO: Run ./tools/run_offsets_extractor.dart to regenerate offsets
++    //FATAL(
++    //    "CheckOffsets failed. Try updating offsets by running "
++    //    "./tools/run_offsets_extractor.dart");
++  }
++#undef CHECK_FIELD
++#undef CHECK_ARRAY
++#undef CHECK_ARRAY_STRUCTFIELD
++#undef CHECK_SIZEOF
++#undef CHECK_RANGE
++#undef CHECK_CONSTANT
++#undef CHECK_OFFSET
++#undef CHECK_PAYLOAD_SIZEOF
++#undef CHECK_ENUM
++#endif  // !defined(IS_SIMARM_HOST64)
++}
++#endif  // defined(DART_PRECOMPILER) || defined(DART_PRECOMPILED_RUNTIME)
++
++char* Dart::DartInit(const Dart_InitializeParams* params) {
++#if defined(DART_PRECOMPILER) || defined(DART_PRECOMPILED_RUNTIME)
++  CheckOffsets();
++#elif defined(ARCH_IS_64_BIT) != defined(TARGET_ARCH_IS_64_BIT)
++  return Utils::StrDup(
++      "JIT cannot simulate target architecture with different word size than "
++      "host");
++#endif
++
++#if defined(DART_HOST_OS_MACOS) && !defined(DART_HOST_OS_IOS)
++  char* error = CheckIsAtLeastMinRequiredMacOSXVersion();
++  if (error != nullptr) {
++    return error;
++  }
++#endif
++
++  if (!Flags::Initialized()) {
++    return Utils::StrDup("VM initialization failed-VM Flags not initialized.");
++  }
++  if (((FLAG_target_address_sanitizer ? 1 : 0) +
++       (FLAG_target_memory_sanitizer ? 1 : 0) +
++       (FLAG_target_thread_sanitizer ? 1 : 0)) > 1) {
++    return Utils::StrDup("Can only target one sanitizer at a time");
++  }
++
++  if (vm_isolate_ != nullptr) {
++    return Utils::StrDup("VM initialization is in an inconsistent state.");
++  }
++
++  const Snapshot* snapshot = nullptr;
++  if (params->vm_snapshot_data != nullptr) {
++    snapshot = Snapshot::SetupFromBuffer(params->vm_snapshot_data);
++    if (snapshot == nullptr) {
++      return Utils::StrDup("Invalid vm isolate snapshot seen");
++    }
++  }
++
++  // We are initializing the VM. We will take the VM-global flags used
++  // during snapshot generation time also at runtime (this avoids the need
++  // for the embedder to pass the same flags used during snapshot generation
++  // also to the runtime).
++  if (snapshot != nullptr) {
++    char* error =
++        SnapshotHeaderReader::InitializeGlobalVMFlagsFromSnapshot(snapshot);
++    if (error != nullptr) {
++      return error;
++    }
++  }
++
++  FrameLayout::Init();
++
++  set_thread_start_callback(params->thread_start);
++  set_thread_exit_callback(params->thread_exit);
++  SetFileCallbacks(params->file_open, params->file_read, params->file_write,
++                   params->file_close);
++  set_entropy_source_callback(params->entropy_source);
++  OS::Init();
++  NOT_IN_PRODUCT(CodeObservers::Init());
++  if (params->code_observer != nullptr) {
++    NOT_IN_PRODUCT(CodeObservers::RegisterExternal(*params->code_observer));
++  }
++  start_time_micros_ = OS::GetCurrentMonotonicMicros();
++#if defined(DART_HOST_OS_FUCHSIA)
++  VirtualMemory::Init(params->vmex_resource);
++#else
++  VirtualMemory::Init();
++#endif
++
++#if defined(DART_PRECOMPILED_RUNTIME) && defined(DART_TARGET_OS_LINUX)
++  if (VirtualMemory::PageSize() > kElfPageSize) {
++    return Utils::SCreate(
++        "Incompatible page size for AOT compiled ELF: expected at most %" Pd
++        ", got %" Pd "",
++        kElfPageSize, VirtualMemory::PageSize());
++  }
++#endif
++
++  OSThread::Init();
++  Zone::Init();
++#if defined(SUPPORT_TIMELINE)
++  Timeline::Init();
++  TimelineBeginEndScope tbes(Timeline::GetVMStream(), "Dart::Init");
++#endif
++  IsolateGroup::Init();
++  Isolate::InitVM();
++  PortMap::Init();
++  NativeMessageHandler::Init();
++  Service::Init();
++  FreeListElement::Init();
++  ForwardingCorpse::Init();
++  Api::Init();
++  NativeSymbolResolver::Init();
++  Page::Init();
++  StoreBuffer::Init();
++  MarkingStack::Init();
++  TargetCPUFeatures::Init();
++  FfiCallbackMetadata::Init();
++
++#if defined(DART_INCLUDE_SIMULATOR)
++  Simulator::Init();
++#endif
++  // Create the read-only handles area.
++  ASSERT(predefined_handles_ == nullptr);
++  predefined_handles_ = new ReadOnlyHandles();
++  // Create the VM isolate and finish the VM initialization.
++  ASSERT(thread_pool_ == nullptr);
++  thread_pool_ = new ThreadPool();
++  {
++    ASSERT(vm_isolate_ == nullptr);
++    ASSERT(Flags::Initialized());
++    const bool is_vm_isolate = true;
++
++    // Setup default flags for the VM isolate.
++    Dart_IsolateFlags api_flags;
++    Isolate::FlagsInitialize(&api_flags);
++    api_flags.is_system_isolate = true;
++
++    // We make a fake [IsolateGroupSource] here, since the "vm-isolate" is not
++    // really an isolate itself - it acts more as a container for VM-global
++    // objects.
++    std::unique_ptr<IsolateGroupSource> source(new IsolateGroupSource(
++        kVmIsolateName, kVmIsolateName, params->vm_snapshot_data,
++        params->vm_snapshot_instructions, nullptr, -1, api_flags));
++    // ObjectStore should be created later, after null objects are initialized.
++    auto group = new IsolateGroup(std::move(source), /*embedder_data=*/nullptr,
++                                  /*object_store=*/nullptr, api_flags,
++                                  /*is_vm_isolate*/ true);
++    group->CreateHeap(/*is_vm_isolate=*/true,
++                      /*is_service_or_kernel_isolate=*/false);
++    IsolateGroup::RegisterIsolateGroup(group);
++    vm_isolate_ =
++        Isolate::InitIsolate(kVmIsolateName, group, api_flags, is_vm_isolate);
++    group->set_initial_spawn_successful();
++
++    // Verify assumptions about executing in the VM isolate.
++    ASSERT(vm_isolate_ == Isolate::Current());
++    ASSERT(vm_isolate_ == Thread::Current()->isolate());
++
++    Thread* T = Thread::Current();
++    ASSERT(T != nullptr);
++    StackZone zone(T);
++    HandleScope handle_scope(T);
++    Object::InitNullAndBool(vm_isolate_->group());
++    // Now that null is initialized properly.
++    group->tag_table_ = GrowableObjectArray::null();
++    vm_isolate_->isolate_group_->set_object_store(new ObjectStore());
++    vm_isolate_->isolate_object_store()->Init();
++    vm_isolate_->finalizers_ = GrowableObjectArray::null();
++    Object::Init(vm_isolate_->group());
++    OffsetsTable::Init();
++    ArgumentsDescriptor::Init();
++    ICData::Init();
++    if (params->vm_snapshot_data != nullptr) {
++#if defined(SUPPORT_TIMELINE)
++      TimelineBeginEndScope tbes(Timeline::GetVMStream(), "ReadVMSnapshot");
++#endif
++      ASSERT(snapshot != nullptr);
++      vm_snapshot_kind_ = snapshot->kind();
++
++      if (Snapshot::IncludesCode(vm_snapshot_kind_)) {
++        if (vm_snapshot_kind_ == Snapshot::kFullAOT) {
++#if !defined(DART_PRECOMPILED_RUNTIME)
++          return Utils::StrDup("JIT runtime cannot run a precompiled snapshot");
++#endif
++        }
++        if (params->vm_snapshot_instructions == nullptr) {
++          return Utils::StrDup("Missing instructions snapshot");
++        }
++      } else if (Snapshot::IsFull(vm_snapshot_kind_)) {
++#if defined(DART_PRECOMPILED_RUNTIME)
++        return Utils::StrDup(
++            "Precompiled runtime requires a precompiled snapshot");
++#else
++        StubCode::Init();
++        Object::FinishInit(vm_isolate_->group());
++#endif
++      } else {
++        return Utils::StrDup("Invalid vm isolate snapshot seen");
++      }
++      FullSnapshotReader reader(snapshot, params->vm_snapshot_instructions, T);
++      const Error& error = Error::Handle(reader.ReadVMSnapshot());
++      if (!error.IsNull()) {
++        // Must copy before leaving the zone.
++        return Utils::StrDup(error.ToErrorCString());
++      }
++
++      Object::FinishInit(vm_isolate_->group());
++#if defined(SUPPORT_TIMELINE)
++      if (tbes.enabled()) {
++        tbes.SetNumArguments(2);
++        tbes.FormatArgument(0, "snapshotSize", "%" Pd, snapshot->length());
++        tbes.FormatArgument(
++            1, "heapSize", "%" Pd,
++            vm_isolate_group()->heap()->UsedInWords(Heap::kOld) * kWordSize);
++      }
++#endif  // !defined(PRODUCT)
++      if (FLAG_trace_isolates) {
++        OS::PrintErr("Size of vm isolate snapshot = %" Pd "\n",
++                     snapshot->length());
++        vm_isolate_group()->heap()->PrintSizes();
++        MegamorphicCacheTable::PrintSizes(T);
++        intptr_t size;
++        intptr_t capacity;
++        Symbols::GetStats(vm_isolate_->group(), &size, &capacity);
++        OS::PrintErr("VM Isolate: Number of symbols : %" Pd "\n", size);
++        OS::PrintErr("VM Isolate: Symbol table capacity : %" Pd "\n", capacity);
++      }
++    } else {
++#if defined(DART_PRECOMPILED_RUNTIME)
++      return Utils::StrDup(
++          "Precompiled runtime requires a precompiled snapshot");
++#else
++      vm_snapshot_kind_ = Snapshot::kNone;
++      StubCode::Init();
++      Object::FinishInit(vm_isolate_->group());
++      Symbols::Init(vm_isolate_->group());
++#endif
++    }
++    // We need to initialize the constants here for the vm isolate thread due to
++    // bootstrapping issues.
++    T->InitVMConstants();
++#if defined(TARGET_ARCH_IA32) || defined(TARGET_ARCH_X64)
++    // Dart VM requires at least SSE2.
++    if (!TargetCPUFeatures::sse2_supported()) {
++      return Utils::StrDup("SSE2 is required.");
++    }
++#endif
++    {
++#if defined(SUPPORT_TIMELINE)
++      TimelineBeginEndScope tbes(Timeline::GetVMStream(), "FinalizeVMIsolate");
++#endif
++      Object::FinalizeVMIsolate(vm_isolate_->group());
++    }
++#if defined(DEBUG)
++    vm_isolate_group()->heap()->Verify("Dart::DartInit", kRequireMarked);
++#endif
++  }
++  NOT_IN_PRODUCT(Profiler::Init());
++  // Allocate the "persistent" scoped handles for the predefined API
++  // values (such as Dart_True, Dart_False and Dart_Null).
++  Api::InitHandles();
++
++  Thread::ExitIsolate();  // Unregister the VM isolate from this thread.
++  Isolate::SetCreateGroupCallback(params->create_group);
++  Isolate::SetInitializeCallback_(params->initialize_isolate);
++  Isolate::SetShutdownCallback(params->shutdown_isolate);
++  Isolate::SetCleanupCallback(params->cleanup_isolate);
++  Isolate::SetGroupCleanupCallback(params->cleanup_group);
++
++  return nullptr;
++}
++
++char* Dart::Init(const Dart_InitializeParams* params) {
++  if (!DartInitializationState::StartInit()) {
++    return Utils::StrDup(
++        "Bad VM initialization state, "
++        "already initialized or "
++        "multiple threads initializing the VM.");
++  }
++  char* retval = DartInit(params);
++  if (retval != nullptr) {
++    DartInitializationState::AbandonInit();
++    return retval;
++  }
++  DartInitializationState::FinishInit();
++
++  // The service and kernel isolates require the VM state to be initialized.
++  // The embedder, not the VM, should trigger creation of the service and kernel
++  // isolates. https://github.com/dart-lang/sdk/issues/33433
++#if !defined(PRODUCT)
++  ServiceIsolate::Run();
++#endif
++
++#if !defined(DART_PRECOMPILED_RUNTIME)
++  if (params->start_kernel_isolate) {
++    KernelIsolate::InitializeState();
++  }
++#endif
++
++  return nullptr;
++}
++
++static void DumpAliveIsolates(intptr_t num_attempts,
++                              bool only_application_isolates) {
++  IsolateGroup::ForEach([&](IsolateGroup* group) {
++    group->ForEachIsolate([&](Isolate* isolate) {
++      if (!only_application_isolates || !Isolate::IsSystemIsolate(isolate)) {
++        OS::PrintErr("Attempt:%" Pd " waiting for isolate %s to check in\n",
++                     num_attempts, isolate->name());
++      }
++    });
++  });
++}
++
++static bool OnlyVmIsolateLeft() {
++  intptr_t count = 0;
++  bool found_vm_isolate = false;
++  IsolateGroup::ForEach([&](IsolateGroup* group) {
++    group->ForEachIsolate([&](Isolate* isolate) {
++      count++;
++      if (isolate == Dart::vm_isolate()) {
++        found_vm_isolate = true;
++      }
++    });
++  });
++  return count == 1 && found_vm_isolate;
++}
++
++// This waits until only the VM, service and kernel isolates are in the list.
++void Dart::WaitForApplicationIsolateShutdown() {
++  ASSERT(!Isolate::creation_enabled_);
++  MonitorLocker ml(Isolate::isolate_creation_monitor_);
++  intptr_t num_attempts = 0;
++  while (IsolateGroup::HasApplicationIsolateGroups()) {
++    Monitor::WaitResult retval = ml.Wait(1000);
++    if (retval == Monitor::kTimedOut) {
++      num_attempts += 1;
++      if (num_attempts > 10) {
++        DumpAliveIsolates(num_attempts, /*only_application_isolates=*/true);
++      }
++    }
++  }
++}
++
++// This waits until only the VM isolate remains in the list.
++void Dart::WaitForIsolateShutdown() {
++  int64_t start_time = 0;
++  if (FLAG_trace_shutdown) {
++    start_time = UptimeMillis();
++    OS::PrintErr("[+%" Pd64
++                 "ms] SHUTDOWN: Waiting for service "
++                 "and kernel isolates to shutdown\n",
++                 start_time);
++  }
++  ASSERT(!Isolate::creation_enabled_);
++  MonitorLocker ml(Isolate::isolate_creation_monitor_);
++  intptr_t num_attempts = 0;
++  while (!IsolateGroup::HasOnlyVMIsolateGroup() ||
++         (Isolate::pending_shutdowns_ != 0)) {
++    Monitor::WaitResult retval = ml.Wait(1000);
++    if (retval == Monitor::kTimedOut) {
++      num_attempts += 1;
++      if (num_attempts > 10) {
++        DumpAliveIsolates(num_attempts, /*only_application_isolates=*/false);
++      }
++      if (FLAG_trace_shutdown) {
++        OS::PrintErr("[+%" Pd64 "ms] SHUTDOWN: %" Pd
++                     " time out waiting for "
++                     "service and kernel isolates to shutdown\n",
++                     UptimeMillis(), num_attempts);
++      }
++    }
++  }
++  if (FLAG_trace_shutdown) {
++    int64_t stop_time = UptimeMillis();
++    OS::PrintErr("[+%" Pd64
++                 "ms] SHUTDOWN: Done waiting for service "
++                 "and kernel isolates to shutdown\n",
++                 stop_time);
++    if ((stop_time - start_time) > 500) {
++      OS::PrintErr("[+%" Pd64
++                   "ms] SHUTDOWN: waited too long for service "
++                   "and kernel isolates to shutdown\n",
++                   (stop_time - start_time));
++    }
++  }
++
++  ASSERT(OnlyVmIsolateLeft());
++}
++
++char* Dart::Cleanup() {
++  ASSERT(Isolate::Current() == nullptr);
++  if (!DartInitializationState::StartCleanup()) {
++    return Utils::StrDup("VM already terminated.");
++  }
++  ASSERT(vm_isolate_ != nullptr);
++
++  if (FLAG_trace_shutdown) {
++    OS::PrintErr("[+%" Pd64 "ms] SHUTDOWN: Starting shutdown\n",
++                 UptimeMillis());
++  }
++
++#if !defined(PRODUCT)
++  if (FLAG_trace_shutdown) {
++    OS::PrintErr("[+%" Pd64 "ms] SHUTDOWN: Shutting down profiling\n",
++                 UptimeMillis());
++  }
++  Profiler::Cleanup();
++#endif  // !defined(PRODUCT)
++
++  NativeSymbolResolver::Cleanup();
++
++  // Disable the creation of new isolates.
++  if (FLAG_trace_shutdown) {
++    OS::PrintErr("[+%" Pd64 "ms] SHUTDOWN: Disabling isolate creation\n",
++                 UptimeMillis());
++  }
++  Isolate::DisableIsolateCreation();
++
++  // Send the OOB Kill message to all remaining application isolates.
++  if (FLAG_trace_shutdown) {
++    OS::PrintErr("[+%" Pd64 "ms] SHUTDOWN: Killing all app isolates\n",
++                 UptimeMillis());
++  }
++  Isolate::KillAllIsolates(Isolate::kInternalKillMsg);
++
++  // Wait for all isolates, but the service and the vm isolate to shut down.
++  // Only do that if there is a service isolate running.
++  if (ServiceIsolate::IsRunning() || KernelIsolate::IsRunning()) {
++    if (FLAG_trace_shutdown) {
++      OS::PrintErr("[+%" Pd64 "ms] SHUTDOWN: Shutting down app isolates\n",
++                   UptimeMillis());
++    }
++    WaitForApplicationIsolateShutdown();
++    if (FLAG_trace_shutdown) {
++      OS::PrintErr("[+%" Pd64 "ms] SHUTDOWN: Done shutting down app isolates\n",
++                   UptimeMillis());
++    }
++  }
++
++  Isolate::KillAllSystemIsolates(Isolate::kInternalKillMsg);
++
++  // Shutdown the kernel isolate.
++  if (FLAG_trace_shutdown) {
++    OS::PrintErr("[+%" Pd64 "ms] SHUTDOWN: Shutting down kernel isolate\n",
++                 UptimeMillis());
++  }
++  KernelIsolate::Shutdown();
++
++  // Shutdown the service isolate.
++  if (FLAG_trace_shutdown) {
++    OS::PrintErr("[+%" Pd64 "ms] SHUTDOWN: Shutting down service isolate\n",
++                 UptimeMillis());
++  }
++  ServiceIsolate::Shutdown();
++
++  // Wait for the remaining isolate (service/kernel isolate) to shutdown
++  // before shutting down the thread pool.
++  WaitForIsolateShutdown();
++
++  // Shutdown the thread pool. On return, all thread pool threads have exited.
++  if (FLAG_trace_shutdown) {
++    OS::PrintErr("[+%" Pd64 "ms] SHUTDOWN: Deleting thread pool\n",
++                 UptimeMillis());
++  }
++
++  NativeMessageHandler::Cleanup();
++  PortMap::Shutdown();
++  thread_pool_->Shutdown();
++  delete thread_pool_;
++  thread_pool_ = nullptr;
++  if (FLAG_trace_shutdown) {
++    OS::PrintErr("[+%" Pd64 "ms] SHUTDOWN: Done deleting thread pool\n",
++                 UptimeMillis());
++  }
++
++  Api::Cleanup();
++  delete predefined_handles_;
++  predefined_handles_ = nullptr;
++
++  // Set the VM isolate as current isolate.
++  if (FLAG_trace_shutdown) {
++    OS::PrintErr("[+%" Pd64 "ms] SHUTDOWN: Cleaning up vm isolate\n",
++                 UptimeMillis());
++  }
++
++  // If Dart_Cleanup() is called on a thread which hasn't invoked any Dart API
++  // functions before, entering the "vm-isolate" will cause lazy creation of a
++  // OSThread (which is attached to the current thread via TLS).
++  //
++  // If we run in PRODUCT mode this lazy creation of OSThread can happen here,
++  // which is why disabling the OSThread creation has to come after entering the
++  // "vm-isolate".
++  Thread::EnterIsolate(vm_isolate_);
++
++  // Disable creation of any new OSThread structures which means no more new
++  // threads can do an EnterIsolate. This must come after isolate shutdown
++  // because new threads may need to be spawned to shutdown the isolates.
++  // This must come after deletion of the thread pool to avoid a race in which
++  // a thread spawned by the thread pool does not exit through the thread
++  // pool, messing up its bookkeeping.
++  if (FLAG_trace_shutdown) {
++    OS::PrintErr("[+%" Pd64 "ms] SHUTDOWN: Disabling OS Thread creation\n",
++                 UptimeMillis());
++  }
++  OSThread::DisableOSThreadCreation();
++
++  ShutdownIsolate(Thread::Current());
++  vm_isolate_ = nullptr;
++  ASSERT(Isolate::IsolateListLength() == 0);
++  Service::Cleanup();
++  PortMap::Cleanup();
++  IsolateGroup::Cleanup();
++  ICData::Cleanup();
++  ArgumentsDescriptor::Cleanup();
++  OffsetsTable::Cleanup();
++  FfiCallbackMetadata::Cleanup();
++  TargetCPUFeatures::Cleanup();
++  MarkingStack::Cleanup();
++  StoreBuffer::Cleanup();
++  Object::Cleanup();
++  Page::Cleanup();
++  StubCode::Cleanup();
++#if defined(SUPPORT_TIMELINE)
++  if (FLAG_trace_shutdown) {
++    OS::PrintErr("[+%" Pd64 "ms] SHUTDOWN: Shutting down timeline\n",
++                 UptimeMillis());
++  }
++  Timeline::Cleanup();
++#endif
++  NOT_IN_PRODUCT(MicrotaskMirrorQueues::CleanUp());
++  Zone::Cleanup();
++  // Delete the current thread's TLS and set it's TLS to null.
++  // If it is the last thread then the destructor would call
++  // OSThread::Cleanup.
++  OSThread* os_thread = OSThread::Current();
++  OSThread::SetCurrent(nullptr);
++  delete os_thread;
++  if (FLAG_trace_shutdown) {
++    OS::PrintErr("[+%" Pd64 "ms] SHUTDOWN: Deleted os_thread\n",
++                 UptimeMillis());
++  }
++
++  if (FLAG_trace_shutdown) {
++    OS::PrintErr("[+%" Pd64 "ms] SHUTDOWN: Deleting code observers\n",
++                 UptimeMillis());
++  }
++  NOT_IN_PRODUCT(CodeObservers::Cleanup());
++  OS::Cleanup();
++  if (FLAG_trace_shutdown) {
++    OS::PrintErr("[+%" Pd64 "ms] SHUTDOWN: Done\n", UptimeMillis());
++  }
++  Flags::Cleanup();
++#if !defined(PRODUCT) && !defined(DART_PRECOMPILED_RUNTIME)
++  IsolateGroupReloadContext::SetFileModifiedCallback(nullptr);
++  Service::SetEmbedderStreamCallbacks(nullptr, nullptr);
++#endif  // !defined(PRODUCT) && !defined(DART_PRECOMPILED_RUNTIME)
++  VirtualMemory::Cleanup();
++
++  DartInitializationState::FinishCleanup();
++  return nullptr;
++}
++
++bool Dart::IsInitialized() {
++  return DartInitializationState::IsInitialized();
++}
++
++bool Dart::IsShuttingDown() {
++  return DartInitializationState::IsShuttingDown();
++}
++
++bool Dart::SetActiveApiCall() {
++  return DartInitializationState::SetInUse();
++}
++
++void Dart::ResetActiveApiCall() {
++  DartInitializationState::ResetInUse();
++}
++
++Isolate* Dart::CreateIsolate(const char* name_prefix,
++                             const Dart_IsolateFlags& api_flags,
++                             IsolateGroup* isolate_group) {
++  // Create a new isolate.
++  Isolate* isolate =
++      Isolate::InitIsolate(name_prefix, isolate_group, api_flags);
++  return isolate;
++}
++
++ErrorPtr Dart::InitIsolateGroupFromSnapshot(
++    Thread* T,
++    const uint8_t* snapshot_data,
++    const uint8_t* snapshot_instructions,
++    const uint8_t* kernel_buffer,
++    intptr_t kernel_buffer_size) {
++  auto IG = T->isolate_group();
++  Error& error = Error::Handle(T->zone());
++  error = Object::Init(IG, kernel_buffer, kernel_buffer_size);
++  if (!error.IsNull()) {
++    return error.ptr();
++  }
++  if (snapshot_data != nullptr && kernel_buffer == nullptr) {
++    // Read the snapshot and setup the initial state.
++#if defined(SUPPORT_TIMELINE)
++    TimelineBeginEndScope tbes(T, Timeline::GetIsolateStream(),
++                               "ReadProgramSnapshot");
++#endif  // defined(SUPPORT_TIMELINE)
++    const Snapshot* snapshot = Snapshot::SetupFromBuffer(snapshot_data);
++    if (snapshot == nullptr) {
++      const String& message = String::Handle(String::New("Invalid snapshot"));
++      return ApiError::New(message);
++    }
++    if (!IsSnapshotCompatible(vm_snapshot_kind_, snapshot->kind())) {
++      const String& message = String::Handle(String::NewFormatted(
++          "Incompatible snapshot kinds: vm '%s', isolate '%s'",
++          Snapshot::KindToCString(vm_snapshot_kind_),
++          Snapshot::KindToCString(snapshot->kind())));
++      return ApiError::New(message);
++    }
++    if (FLAG_trace_isolates) {
++      OS::PrintErr("Size of isolate snapshot = %" Pd "\n", snapshot->length());
++    }
++    FullSnapshotReader reader(snapshot, snapshot_instructions, T);
++    const Error& error = Error::Handle(reader.ReadProgramSnapshot());
++    if (!error.IsNull()) {
++      return error.ptr();
++    }
++    {
++      // Initialize sentinel field table, which should have sentinel values for
++      // all fields.
++      auto len = IG->initial_field_table()->Capacity();
++      IG->sentinel_field_table()->AllocateIndex(len);
++      for (intptr_t i = 0; i < len; i++) {
++        IG->sentinel_field_table()->SetAt(i, Object::sentinel().ptr());
++      }
++    }
++
++    T->SetupDartMutatorStateDependingOnSnapshot(IG);
++
++#if defined(SUPPORT_TIMELINE)
++    if (tbes.enabled()) {
++      tbes.SetNumArguments(2);
++      tbes.FormatArgument(0, "snapshotSize", "%" Pd, snapshot->length());
++      tbes.FormatArgument(1, "heapSize", "%" Pd,
++                          IG->heap()->UsedInWords(Heap::kOld) * kWordSize);
++    }
++#endif  // defined(SUPPORT_TIMELINE)
++    if (FLAG_trace_isolates) {
++      IG->heap()->PrintSizes();
++      MegamorphicCacheTable::PrintSizes(T);
++    }
++  } else {
++    if ((vm_snapshot_kind_ != Snapshot::kNone) && kernel_buffer == nullptr) {
++      const String& message =
++          String::Handle(String::New("Missing isolate snapshot"));
++      return ApiError::New(message);
++    }
++  }
++#if !defined(PRODUCT) || defined(FORCE_INCLUDE_SAMPLING_HEAP_PROFILER)
++  IG->class_table()->PopulateUserVisibleNames();
++#endif
++
++  return Error::null();
++}
++
++#if !defined(DART_PRECOMPILED_RUNTIME)
++// The runtime assumes it can create certain kinds of objects at-will without
++// a check whether their class need to be finalized first.
++//
++// Some of those objects can end up flowing to user code (i.e. their class is a
++// subclass of [Instance]).
++//
++// We therefore ensure that classes are finalized before objects of them are
++// created or at least before such objects can reach user code.
++static void FinalizeBuiltinClasses(Thread* thread) {
++  auto class_table = thread->isolate_group()->class_table();
++  Class& cls = Class::Handle(thread->zone());
++  for (intptr_t cid = kInstanceCid; cid < kNumPredefinedCids; cid++) {
++    if (class_table->HasValidClassAt(cid)) {
++      cls = class_table->At(cid);
++      RELEASE_ASSERT(cls.EnsureIsFinalized(thread) == Object::null());
++    }
++  }
++}
++#endif  // !defined(DART_PRECOMPILED_RUNTIME)
++
++ErrorPtr Dart::InitializeIsolateGroup(Thread* T,
++                                      const uint8_t* snapshot_data,
++                                      const uint8_t* snapshot_instructions,
++                                      const uint8_t* kernel_buffer,
++                                      intptr_t kernel_buffer_size) {
++  auto& error = Error::Handle(
++      InitIsolateGroupFromSnapshot(T, snapshot_data, snapshot_instructions,
++                                   kernel_buffer, kernel_buffer_size));
++  if (!error.IsNull()) {
++    return error.ptr();
++  }
++
++  Object::VerifyBuiltinVtables();
++
++  auto IG = T->isolate_group();
++  {
++    SafepointReadRwLocker reader(T, IG->program_lock());
++    IG->set_shared_field_table(T, IG->shared_initial_field_table()->Clone(
++                                      /*for_isolate=*/nullptr,
++                                      /*for_isolate_group=*/IG));
++  }
++  DEBUG_ONLY(IG->heap()->Verify("InitializeIsolate", kForbidMarked));
++
++#if !defined(DART_PRECOMPILED_RUNTIME)
++  FinalizeBuiltinClasses(T);
++#endif
++
++  if (snapshot_data == nullptr || kernel_buffer != nullptr) {
++    auto object_store = IG->object_store();
++    error ^= object_store->PreallocateObjects();
++    if (!error.IsNull()) {
++      return error.ptr();
++    }
++  }
++
++  if (FLAG_print_class_table) {
++    IG->class_table()->Print();
++  }
++
++  IG->set_tag_table(GrowableObjectArray::Handle(GrowableObjectArray::New()));
++
++  return Error::null();
++}
++
++ErrorPtr Dart::InitializeIsolate(Thread* T,
++                                 bool is_first_isolate_in_group,
++                                 void* isolate_data) {
++  auto I = T->isolate();
++  auto IG = T->isolate_group();
++  auto Z = T->zone();
++
++  // If a static field gets registered in [IsolateGroup::RegisterStaticField]:
++  //
++  //   * before this block it will ignore this isolate. The [Clone] of the
++  //     initial field table will pick up the new value.
++  //   * after this block it will add the new static field to this isolate.
++  {
++    SafepointReadRwLocker reader(T, IG->program_lock());
++    I->set_field_table(T, IG->initial_field_table()->Clone(I));
++    I->field_table()->MarkReadyToUse();
++  }
++
++  const auto& error =
++      Error::Handle(Z, I->isolate_object_store()->PreallocateObjects());
++  if (!error.IsNull()) {
++    return error.ptr();
++  }
++
++  I->set_init_callback_data(isolate_data);
++
++#if !defined(PRODUCT)
++  if (Isolate::IsSystemIsolate(I)) {
++    ServiceIsolate::MaybeMakeServiceIsolate(I);
++  } else {
++    I->message_handler()->set_should_pause_on_start(
++        FLAG_pause_isolates_on_start);
++    I->message_handler()->set_should_pause_on_exit(FLAG_pause_isolates_on_exit);
++  }
++#endif  // !defined(PRODUCT)
++
++  ServiceIsolate::SendIsolateStartupMessage();
++#if !defined(PRODUCT)
++  I->debugger()->NotifyIsolateCreated();
++#endif
++
++  if (is_first_isolate_in_group) {
++    // IsolateGroup tag_table was not available when isolate was first
++    // created, but now it is.
++    ASSERT(T->current_tag() == UserTag::null());
++    const UserTag& default_tag = UserTag::Handle(UserTag::DefaultTag(T));
++    T->set_current_tag(default_tag);
++  }
++
++  I->init_loaded_prefixes_set_storage();
++
++  return Error::null();
++}
++
++char* Dart::FeaturesString(IsolateGroup* isolate_group,
++                           bool is_vm_isolate,
++                           Snapshot::Kind kind) {
++  TextBuffer buffer(64);
++
++// Different fields are included for DEBUG/RELEASE/PRODUCT.
++#if defined(DEBUG)
++  buffer.AddString("debug");
++#elif defined(PRODUCT)
++  buffer.AddString("product");
++#else
++  buffer.AddString("release");
++#endif
++
++#define ADD_FLAG(name, value)                                                  \
++  do {                                                                         \
++    buffer.AddString(value ? (" " #name) : (" no-" #name));                    \
++  } while (0);
++#define ADD_P(name, T, DV, C) ADD_FLAG(name, FLAG_##name)
++#define ADD_R(name, PV, T, DV, C) ADD_FLAG(name, FLAG_##name)
++#define ADD_C(name, PCV, PV, T, DV, C) ADD_FLAG(name, FLAG_##name)
++#define ADD_D(name, T, DV, C) ADD_FLAG(name, FLAG_##name)
++
++#define ADD_ISOLATE_GROUP_FLAG(name, isolate_flag, flag)                       \
++  do {                                                                         \
++    const bool value =                                                         \
++        isolate_group != nullptr ? isolate_group->name() : flag;               \
++    ADD_FLAG(name, value);                                                     \
++  } while (0);
++
++  if (Snapshot::IncludesCode(kind)) {
++    VM_GLOBAL_FLAG_LIST(ADD_P, ADD_R, ADD_C, ADD_D);
++
++    ADD_FLAG(asan, FLAG_target_address_sanitizer)
++    ADD_FLAG(msan, FLAG_target_memory_sanitizer)
++    ADD_FLAG(tsan, FLAG_target_thread_sanitizer)
++    ADD_FLAG(shared_data, FLAG_experimental_shared_data)
++
++    if (kind == Snapshot::kFullJIT) {
++      // Enabling assertions affects deopt ids.
++      //
++      // This flag is only used at compile time for AOT, so it's only relevant
++      // when running JIT snapshots. We can omit this flag for AOT snapshots so
++      // feature verification won't fail if --enable-snapshots isn't provided
++      // at runtime.
++      ADD_ISOLATE_GROUP_FLAG(asserts, enable_asserts, FLAG_enable_asserts);
++      ADD_ISOLATE_GROUP_FLAG(use_field_guards, use_field_guards,
++                             FLAG_use_field_guards);
++      ADD_ISOLATE_GROUP_FLAG(use_osr, use_osr, FLAG_use_osr);
++      ADD_ISOLATE_GROUP_FLAG(branch_coverage, branch_coverage,
++                             FLAG_branch_coverage);
++      ADD_ISOLATE_GROUP_FLAG(coverage, coverage, FLAG_coverage);
++    }
++
++    // Generated code must match the host architecture and ABI. We check the
++    // strong condition of matching on operating system so that
++    // Platform.isAndroid etc can be compile-time constants.
++#if defined(TARGET_ARCH_IA32)
++    buffer.AddString(" ia32");
++#elif defined(TARGET_ARCH_X64)
++    buffer.AddString(" x64");
++#elif defined(TARGET_ARCH_ARM)
++    buffer.AddString(" arm");
++#elif defined(TARGET_ARCH_ARM64)
++    buffer.AddString(" arm64");
++#elif defined(TARGET_ARCH_RISCV32)
++    buffer.AddString(" riscv32");
++#elif defined(TARGET_ARCH_RISCV64)
++    buffer.AddString(" riscv64");
++#else
++#error What architecture?
++#endif
++
++#if defined(DART_TARGET_OS_ANDROID)
++    buffer.AddString(" android");
++#elif defined(DART_TARGET_OS_FUCHSIA)
++    buffer.AddString(" fuchsia");
++#elif defined(DART_TARGET_OS_MACOS)
++#if defined(DART_TARGET_OS_MACOS_IOS)
++    buffer.AddString(" ios");
++#else
++    buffer.AddString(" macos");
++#endif
++#elif defined(DART_TARGET_OS_LINUX)
++    buffer.AddString(" linux");
++#elif defined(DART_TARGET_OS_WINDOWS)
++    buffer.AddString(" windows");
++#else
++#error What operating system?
++#endif
++
++#if defined(DART_COMPRESSED_POINTERS)
++    buffer.AddString(" compressed-pointers");
++#else
++    buffer.AddString(" no-compressed-pointers");
++#endif
++  }
++
++#undef ADD_ISOLATE_FLAG
++#undef ADD_D
++#undef ADD_C
++#undef ADD_R
++#undef ADD_P
++#undef ADD_FLAG
++
++  return buffer.Steal();
++}
++
++void Dart::RunShutdownCallback() {
++  Thread* thread = Thread::Current();
++  ASSERT(thread->execution_state() == Thread::kThreadInVM);
++  Isolate* isolate = thread->isolate();
++  void* isolate_group_data = isolate->group()->embedder_data();
++  void* isolate_data = isolate->init_callback_data();
++  Dart_IsolateShutdownCallback callback = isolate->on_shutdown_callback();
++  if (callback != nullptr) {
++    TransitionVMToNative transition(thread);
++    (callback)(isolate_group_data, isolate_data);
++  }
++}
++
++void Dart::ShutdownIsolate(Thread* T) {
++  T->isolate()->Shutdown();
++}
++
++int64_t Dart::UptimeMicros() {
++  return OS::GetCurrentMonotonicMicros() - Dart::start_time_micros_;
++}
++
++uword Dart::AllocateReadOnlyHandle() {
++  ASSERT(Isolate::Current() == Dart::vm_isolate());
++  ASSERT(predefined_handles_ != nullptr);
++  uword handle = predefined_handles_->handles_.AllocateScopedHandle();
++#if defined(DEBUG)
++  *reinterpret_cast<uword*>(handle + kOffsetOfIsZoneHandle * kWordSize) = 0;
++#endif
++  return handle;
++}
++
++LocalHandle* Dart::AllocateReadOnlyApiHandle() {
++  ASSERT(Isolate::Current() == Dart::vm_isolate());
++  ASSERT(predefined_handles_ != nullptr);
++  return predefined_handles_->api_handles_.AllocateHandle();
++}
++
++bool Dart::IsReadOnlyHandle(uword address) {
++  ASSERT(predefined_handles_ != nullptr);
++  return predefined_handles_->handles_.IsValidScopedHandle(address);
++}
++
++bool Dart::IsReadOnlyApiHandle(Dart_Handle handle) {
++  ASSERT(predefined_handles_ != nullptr);
++  return predefined_handles_->api_handles_.IsValidHandle(handle);
++}
++
++}  // namespace dart

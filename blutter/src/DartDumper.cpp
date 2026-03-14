@@ -188,16 +188,26 @@ std::vector<std::pair<intptr_t, std::string>> DartDumper::DumpStructHeaderFile(s
 			obj = pool.ObjectAt(i);
 			if (obj.IsUnlinkedCall()) {
 				// since Dart 3.10, target type might be kTaggedObject
-				auto unlinkTargetType = pool.TypeAt(i + 1);
-				if (unlinkTargetType == dart::ObjectPool::EntryType::kImmediate) {
-					const auto imm = pool.RawValueAt(i + 1);
-					auto dartFn = app.GetFunction(imm - app.base());
-					name = std::format("UnlinkedCall_{:#x}_{:#x}", offset, dartFn->Address(), offset);
+				if (i + 1 >= num) {
+					name = std::format("UnlinkedCall_{:#x}_notarget", offset);
 				}
 				else {
-					ASSERT(unlinkTargetType == dart::ObjectPool::EntryType::kTaggedObject);
-					const auto imm = pool.RawValueAt(i + 1);
-					name = std::format("UnlinkedCall_{:#x}_tagged_{:#x}", offset, imm - app.base());
+					auto unlinkTargetType = pool.TypeAt(i + 1);
+					if (unlinkTargetType == dart::ObjectPool::EntryType::kImmediate) {
+						const auto imm = pool.RawValueAt(i + 1);
+						auto dartFn = app.GetFunction(imm - app.base());
+						if (dartFn == nullptr) {
+							name = std::format("UnlinkedCall_{:#x}_{:#x}", offset, imm);
+						}
+						else {
+							name = std::format("UnlinkedCall_{:#x}_{:#x}", offset, dartFn->Address());
+						}
+					}
+					else {
+						ASSERT(unlinkTargetType == dart::ObjectPool::EntryType::kTaggedObject);
+						const auto imm = pool.RawValueAt(i + 1);
+						name = std::format("UnlinkedCall_{:#x}_tagged_{:#x}", offset, imm - app.base());
+					}
 				}
 			}
 			else {
@@ -799,10 +809,16 @@ std::string DartDumper::getPoolObjectDescription(intptr_t offset, bool simpleFor
 		auto& obj = dart::Object::Handle(pool.ObjectAt(idx));
 		if (obj.IsUnlinkedCall()) {
 			// since Dart 3.10, target type might be kTaggedObject
+			if (idx + 1 >= pool.Length()) {
+				return std::format("[pp+{:#x}] UnlinkedCall: [no target]", offset);
+			}
 			auto unlinkTargetType = pool.TypeAt(idx + 1);
 			if (unlinkTargetType == dart::ObjectPool::EntryType::kImmediate) {
 				const auto imm = pool.RawValueAt(idx + 1);
 				auto dartFn = app.GetFunction(imm - app.base());
+				if (dartFn == nullptr) {
+					return std::format("[pp+{:#x}] UnlinkedCall: {:#x} - [unknown]", offset, imm);
+				}
 				return std::format("[pp+{:#x}] UnlinkedCall: {:#x} - {}", offset, dartFn->Address(), dartFn->FullName().c_str());
 			}
 			else {

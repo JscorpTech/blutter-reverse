@@ -1,0 +1,28 @@
+# Go build artifacts
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Build output
+/openbudget_bot
+
+# Data files (K8s PVC da saqlanadi)
+bot_config.json
+bot_storage.json
+
+# Kubernetes configs (image ichiga kirmasin)
+k8s/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db

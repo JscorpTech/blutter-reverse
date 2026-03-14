@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: openbudget-bot-data
+  namespace: openbudget
+  labels:
+    app: openbudget-bot
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 100Mi
+  # StorageClass ko'rsating (yo'q bo'lsa default ishlatiladi)
+  # storageClassName: standard

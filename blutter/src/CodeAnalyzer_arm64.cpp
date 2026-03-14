@@ -137,11 +137,16 @@ static VarValue* getPoolObject(DartApp& app, intptr_t offset, A64::Register dstR
 		case dart::kSentinelCid:
 			return new VarSentinel();
 		case dart::kUnlinkedCallCid: {
-			intptr_t idx = dart::ObjectPool::IndexFromOffset(offset + 8);
-			ASSERT(pool.TypeAt(idx) == dart::ObjectPool::EntryType::kImmediate);
-			auto imm = pool.RawValueAt(idx);
-			auto dartFn = app.GetFunction(imm - app.base());
-			return new VarUnlinkedCall(*dartFn->AsStub());
+			intptr_t nextIdx = dart::ObjectPool::IndexFromOffset(offset + 8);
+			// Since Dart 3.10, the target entry might be kTaggedObject instead of kImmediate
+			if (nextIdx < pool.Length() && pool.TypeAt(nextIdx) == dart::ObjectPool::EntryType::kImmediate) {
+				auto imm = pool.RawValueAt(nextIdx);
+				auto dartFn = app.GetFunction(imm - app.base());
+				if (dartFn != nullptr) {
+					return new VarUnlinkedCall(*dartFn->AsStub());
+				}
+			}
+			return new VarExpression(std::format("{}", obj.ToCString()), dart::kUnlinkedCallCid);
 		}
 		case dart::kSubtypeTestCacheCid:
 			return new VarSubtypeTestCache();

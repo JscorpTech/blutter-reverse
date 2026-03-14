@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: openbudget-bot
+  namespace: openbudget
+  labels:
+    app: openbudget-bot
+spec:
+  # Telegram bot faqat 1 replica ishlashi kerak
+  # (bir xabar ikki marta qayta ishlanmasligi uchun)
+  replicas: 1
+  selector:
+    matchLabels:
+      app: openbudget-bot
+  strategy:
+    type: Recreate # yangilashda avval eskisini o'chiradi (PVC konflikti bo'lmasin)
+  template:
+    metadata:
+      labels:
+        app: openbudget-bot
+    spec:
+      # ── Xavfsizlik ──────────────────────────────────────
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000 # PVC papkasi shu group bilan yoziladi
+
+      imagePullSecrets:
+        - name: jscorp-registry
+
+      # ── Konteyner ───────────────────────────────────────
+      containers:
+        - name: bot
+          image: registry.jscorp.uz/openbudget-bot:latest
+          imagePullPolicy: Always
+
+          env:
+            - name: TELEGRAM_BOT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: openbudget-bot-secret
+                  key: TELEGRAM_BOT_TOKEN
+            - name: REDIS_URL
+              value: "redis://redis:6379/0"
+
+          # Telegram API long-polling uchun port kerak emas
+
+          # ── Resurslar ──────────────────────────────────
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+
+          # ── Volume mount ───────────────────────────────
+          volumeMounts:
+            - name: data
+              mountPath: /data # bot_config.json va bot_storage.json shu yerda
+
+      # ── Volumes ─────────────────────────────────────────
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: openbudget-bot-data
+
+      # ── Restart policy ──────────────────────────────────
+      restartPolicy: Always
+
+      # ── Tolerations (ixtiyoriy) ─────────────────────────
+      # tolerations:
+      #   - key: "node-role.kubernetes.io/master"
+      #     operator: "Exists"
+      #     effect: "NoSchedule"

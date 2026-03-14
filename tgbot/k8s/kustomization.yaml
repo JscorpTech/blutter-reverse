@@ -1,0 +1,13 @@
+# Kustomize — barcha manifestlarni birgalikda deploy qilish uchun
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: openbudget
+
+resources:
+  - namespace.yaml
+  - registry-secret.yaml
+  # - secret.yaml
+  - pvc.yaml
+  - redis.yaml
+  - deployment.yaml
